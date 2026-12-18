@@ -57,11 +57,12 @@ import {
 } from "@/lib/api";
 import { useWorkspace, type View } from "@/hooks/use-workspace";
 import SendPanel from "@/components/send-panel";
+import OpenWindowsPanel from "@/components/open-windows";
 import HotdealPanel from "@/components/brandconnect/hotdeal-panel";
 import { MembershipProvider, MembershipTools, useMembership } from "@/components/membership";
 import { MemberAccess, MentorBar } from "@/components/mentor-access";
 import PcConnection from "@/components/pc-connection";
-import { useSampleWorkspace } from "@/hooks/use-pc";
+import { usePcStatus, useSampleWorkspace } from "@/hooks/use-pc";
 import { Sparkles } from "lucide-react";
 
 const navigation: { id: View; label: string; icon: typeof MessageSquare }[] = [
@@ -78,6 +79,9 @@ const navigation: { id: View; label: string; icon: typeof MessageSquare }[] = [
   { id: "hotdeals", label: "브랜드커넥트 핫딜", icon: ShoppingBag },
   { id: "jobs", label: "실행 기록", icon: Activity },
 ];
+const windowNavigation = navigation
+  .filter((item) => ["rooms", "read", "send", "windows", "jobs"].includes(item.id))
+  .map((item) => item.id === "send" ? { ...item, label: "메시지 작성" } : item);
 const stateLabel: Record<string, string> = {
   queued: "대기",
   running: "실행 중",
@@ -998,14 +1002,20 @@ export default function Workspace() {
 
 function WorkspaceContent() {
   const mentor = useSampleWorkspace();
+  const pc = usePcStatus();
   const { account, openFeedback, logout, loggingOut, logoutFailed } = useMembership();
-  const { view, room, setView } = useWorkspace();
+  const { view: requested, room, setView } = useWorkspace();
   const client = useQueryClient();
   const status = useQuery({
-    queryKey: ["status"],
+    queryKey: ["status", pc.data?.selected ?? null],
     queryFn: () => execute<Status>({ command: "ping" }),
     refetchInterval: 30000,
   });
+  const waitingForPc = cloud && !mentor && !status.data;
+  const openWindows = !mentor && status.data?.source === "open-windows";
+  const menu = waitingForPc ? [] : openWindows ? windowNavigation : navigation;
+  const view = menu.some((item) => item.id === requested) ? requested : "rooms";
+  const heading = menu.find((item) => item.id === view)?.label ?? "PC 연결 확인";
   useEffect(() => {
     if (cloud) return;
     const socket = io(API_URL);
@@ -1036,7 +1046,7 @@ function WorkspaceContent() {
           aria-label="주요 메뉴"
           className="flex gap-1 overflow-x-auto p-3 md:flex-col"
         >
-          {navigation.map((item) => (
+          {menu.map((item) => (
             <Button
               key={item.id}
               variant={view === item.id ? "secondary" : "ghost"}
@@ -1051,7 +1061,7 @@ function WorkspaceContent() {
         <div className="hidden px-5 pt-7 text-xs leading-6 text-muted-foreground md:block">
           {mentor ? "AWS · 멘토 체험" : "내 Windows PC"}
           <br />
-          <span className="font-medium text-foreground">Node.js 엔진 연결</span>
+          <span className="font-medium text-foreground">{openWindows ? "열린 창 공유" : "Node.js 엔진 연결"}</span>
         </div>
       </aside>
       <main className="min-w-0">
@@ -1065,12 +1075,13 @@ function WorkspaceContent() {
             <span className="text-muted-foreground">워크스페이스</span>
             <span className="text-muted-foreground">/</span>
             <span className="font-medium">
-              {navigation.find((n) => n.id === view)?.label}
+              {heading}
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button
               className="bg-yellow-300 text-zinc-950 hover:bg-yellow-400"
+              disabled={waitingForPc}
               onClick={() => {
                 setView("send");
                 requestAnimationFrame(() => document.getElementById("workspace-draft")?.focus());
@@ -1090,7 +1101,7 @@ function WorkspaceContent() {
               {status.isPending
                 ? "연결 확인 중"
                 : status.data?.loggedIn
-                  ? mentor ? "테스트 방 연결됨" : "카카오톡 로그인됨"
+                  ? mentor ? "테스트 방 연결됨" : openWindows ? "열린 창 연결됨" : "카카오톡 로그인됨"
                   : mentor ? "연결 확인" : "PC 카카오톡 연결 확인"}
             </Badge>
             <Button
@@ -1130,13 +1141,15 @@ function WorkspaceContent() {
         )}
         <div className="mx-auto max-w-[1450px] space-y-6 px-5 py-7 lg:px-9">
           {cloud && <PcConnection/>}
-          {cloud && <MentorBar/>}
+          {cloud && !waitingForPc && <MentorBar openWindows={openWindows} />}
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">
-              {navigation.find((n) => n.id === view)?.label}
+              {heading}
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              {view === "rooms"
+              {waitingForPc ? "PC 연결 프로그램이 켜져 있는지 확인하세요."
+                : openWindows ? "Windows에서 선택한 창만 공유됩니다."
+                : view === "rooms"
                 ? "카카오톡 대화를 살펴보고 필요한 작업을 시작하세요."
                 : room
                   ? room.title
@@ -1144,7 +1157,14 @@ function WorkspaceContent() {
             </p>
           </div>
           <Failure error={status.error} />
-          {view === "rooms" ? (
+          {waitingForPc ? (
+            status.isPending ? <Busy /> : <Button variant="outline" onClick={() => status.refetch()}>다시 확인</Button>
+          ) : openWindows ? (
+            view === "jobs" ? <Jobs /> : <OpenWindowsPanel
+              key={pc.data?.selected}
+              view={view === "read" || view === "windows" || view === "send" ? view : "rooms"}
+            />
+          ) : view === "rooms" ? (
             <Rooms />
           ) : ["read", "grep", "undo", "sql"].includes(view) ? (
             <ConversationPanel

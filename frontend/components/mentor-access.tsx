@@ -42,8 +42,8 @@ export function MemberAccess({ children }: { children: ReactNode }) {
             <br className="hidden sm:block" /> 공지를 보내 보세요.
           </h1>
           <p className="mt-4 max-w-sm text-sm leading-relaxed break-keep text-zinc-700 sm:text-base">
-            회원별 테스트 방에서 원본 앱의 기능을 체험할 수 있어요. 내 PC의
-            카카오톡이나 실제 수신자에게 연결되지 않습니다.
+            내 테스트 방에서 검색과 전송을 체험하세요. 카카오로 로그인하면
+            본인 Windows PC에서 직접 선택한 채팅창도 공유할 수 있어요.
           </p>
           <ol className="mt-10 hidden space-y-5 text-sm font-medium lg:block">
             <li className="flex items-center gap-3">
@@ -93,7 +93,7 @@ export function MemberAccess({ children }: { children: ReactNode }) {
   );
 }
 
-export function MentorBar() {
+export function MentorBar({ openWindows = false }: { openWindows?: boolean }) {
   const sample = useSampleWorkspace();
   const [confirm, setConfirm] = useState(false);
   const reset = useMutation({
@@ -101,6 +101,10 @@ export function MentorBar() {
       api.post("/api/reset", { confirm: "reset-conversations" }),
     onSuccess: () => location.reload(),
   });
+  if (openWindows) return <aside className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm leading-6">
+    <strong>본인 PC · 열린 창 공유</strong> · 화면 조회와 초안 입력은 PC에서 승인합니다.
+    메시지는 카카오톡에서 직접 보내세요. 검색과 테스트 전송은 ‘예시 방 둘러보기’에서 체험하세요.
+  </aside>;
   if (!sample) return <aside className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm leading-6">
     <strong>본인 카카오톡 PC에 연결됨</strong> · 등록된 PC의 데이터를 조회합니다. 전송 확인을 완료하면 실제 수신자에게 발송됩니다.
   </aside>;

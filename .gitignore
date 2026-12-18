@@ -19,3 +19,6 @@ next-env.d.ts
 .ttj-kakao/
 personal-pc.json*
 .DS_Store
+backend/native/bin/
+*.exe
+*.pdb

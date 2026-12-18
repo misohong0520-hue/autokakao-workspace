@@ -6,7 +6,9 @@
 
 **멘토님께** · 웹앱에서 카카오로 로그인한 뒤 **내 테스트 방 → 프로젝트 스터디 → 본문 검색**에서 **금요일**을 찾아보세요. AI 문장 도우미로 공지를 다듬고 테스트 방에 전송한 뒤 오른쪽 위 **피드백**에서 의견을 보내 주세요. 웹에서 체험할 때는 개발 환경이나 개인 API 키가 필요하지 않습니다.
 
-실제 PC 카카오톡을 사용하는 경우는 [본인 PC 최초 연결](MENTOR_GUIDE.md#본인-pc-최초-연결)을 참고하세요. 이 공개 저장소에는 배포 웹앱의 프런트엔드와 서버, 예시 데이터 생성 코드, 본인 PC 연결용 서버 API와 테스트가 들어 있습니다. **별도로 설치하는 Windows 프로그램과 개인 운영 데이터는 포함하지 않습니다.** GitHub의 Download ZIP은 웹 소스입니다.
+**본인 PC 카카오톡 연결** · [Windows 연결 프로그램 ZIP](https://github.com/misohong0520-hue/autokakao-workspace/releases/latest/download/autokakao-windows.zip)을 내려받아 압축을 풀고 **Start-Autokakao.cmd**를 실행하세요. [처음 연결하는 방법](WINDOWS.md)을 따라 공유할 채팅창을 선택하고 웹에서 화면 조회와 초안 입력을 요청할 수 있습니다. 본인 PC에서 요청별로 승인하며 전송은 직접 합니다.
+
+공개 버전의 범위는 사용자가 선택한 열린 창입니다. 전체 대화 DB 조회, 삭제 메시지 복구, 창 없는 자동 발송은 공개 Windows 버전에 포함되지 않습니다. 웹앱의 **내 테스트 방**에서는 회원별 예시 데이터로 검색·전송·카드뉴스·핫딜 등을 체험할 수 있습니다.
 
 ## 이번에 해결한 문제
 
@@ -30,7 +32,15 @@
 4. **테스트 결제** · [결제 페이지](frontend/app/checkout/page.tsx)가 주문을 생성합니다. [결제 서버](mission/payments.mjs)가 승인 결과를 확인하고 주문과 잔액을 함께 갱신합니다. 지연된 주문은 내역에서 다시 확인할 수 있습니다.
 5. **피드백** · 상단에서 항목·별점·의견을 보내면 서버가 로그인한 회원의 의견으로 저장합니다. 최근 10건만 본인 화면에 표시합니다.
 
-## 로컬에서 검토하기
+## Windows 프로그램의 흐름
+
+[연결 프로그램](scripts/pc-agent.mjs)이 본인 PC에서 일회성 코드를 확인하고 [연결 서버](mission/pc-relay.mjs)에서 해당 PC의 요청을 받습니다. [Windows 작업 처리](backend/src/kakao/windows-workspace.mjs)는 사용자가 선택한 창인지 다시 확인합니다. [TypeScript 실행부](backend/src/kakao/native.ts)는 [WindowsInterop.cs](backend/native/WindowsInterop.cs), [BackgroundInput.cs](backend/native/BackgroundInput.cs), [Bridge.cs](backend/native/Bridge.cs)를 컴파일합니다. 원본 PowerShell 파일, DB나 외부 npm 패키지 없이 동작합니다. 개인 PC의 창 식별자는 로컬에서 관리하고 공개용 방 ID는 창 선택 시 새로 만듭니다.
+
+- `npm run pc:check`로 컴파일만 확인합니다. PC를 등록하거나 카카오톡을 조회하지 않습니다.
+- `npm run pc:zip`은 소스 목록에 지정한 파일만 압축하고 Windows에서 새 경로에 풀어 컴파일을 검증합니다.
+- `npm run test:windows-ui`는 웹 빌드 후 설치된 Chrome에서 모의 응답으로 데스크톱·모바일 화면, 승인 거절, 재시도와 기존 화면을 검사합니다.
+
+## 로컬에서 웹앱 검토하기
 
 Node.js 22.23 이상과 npm을 사용합니다. 저장소 최상위 폴더에서 아래 명령을 순서대로 실행하세요. Windows PowerShell에서는 `npm` 대신 `npm.cmd`를 사용할 수 있습니다.
 

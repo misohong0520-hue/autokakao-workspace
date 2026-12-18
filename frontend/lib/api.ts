@@ -49,6 +49,7 @@ export interface ServerInventory {
 }
 export interface Status {
   engine: string;
+  source?: string;
   appInstalled: boolean;
   running: boolean;
   loggedIn: boolean;

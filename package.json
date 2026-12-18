@@ -7,6 +7,10 @@
   "workspaces": ["frontend"],
   "scripts": {
     "test": "npm --prefix mission test",
+    "pc:agent": "node scripts/pc-agent.mjs",
+    "pc:check": "node scripts/pc-agent.mjs --check",
+    "pc:zip": "node scripts/windows-zip.mjs",
+    "test:windows-ui": "node mission/test/windows-ui.mjs",
     "build": "node mission/deploy/build.mjs",
     "start": "node mission/preview.mjs"
   }
