@@ -29,6 +29,7 @@ async function fixture(t) {
   const app = await createApp({
     origin,
     workspace: true,
+    sampleWorkspace: true,
     dbPath: ":memory:",
     fetchImpl: async () => {
       throw Error("External API calls are disabled");

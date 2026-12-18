@@ -77,8 +77,8 @@ test("Kakao login restores only the member's PC across logout and server restart
   assert.equal((await (await f.member(b,"/")).json()).device,null);
   assert.equal((await f.member(b,"/source",{device:pc.id})).status,403);
   assert.equal((await f.member(b,"/disconnect",{device:pc.id})).status,403);
-  assert.equal((await f.member(a,"/source",{device:null})).status,200);
-  assert.equal((await (await f.member(a,"/")).json()).selected,null);
+  assert.equal((await f.member(a,"/source",{device:null})).status,403);
+  assert.equal((await (await f.member(a,"/")).json()).selected,pc.id);
   const old=a;
   assert.equal((await f.request("/api/auth/sign-out",{cookie:a,body:{}})).status,200);
   assert.equal((await f.member(old,"/")).status,401);

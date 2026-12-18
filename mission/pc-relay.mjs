@@ -13,9 +13,9 @@ export function createPcRelay(db) {
   const kakao=(owner)=>!!db.prepare("SELECT 1 FROM account WHERE userId=? AND providerId='kakao'").get(owner);
   function selection(req) {
     if(!kakao(req.owner)) return null;
-    const row=db.prepare("SELECT * FROM personal_pc_view WHERE owner=? AND session=?").get(req.owner,req.memberSession);
-    if(row?.session===req.memberSession) return row.device;
     const id=owned(req.owner)?.id??null;
+    const row=db.prepare("SELECT * FROM personal_pc_view WHERE owner=? AND session=?").get(req.owner,req.memberSession);
+    if(row?.session===req.memberSession && row.device===id) return id;
     db.prepare("INSERT OR REPLACE INTO personal_pc_view VALUES(?,?,?)").run(req.owner,req.memberSession,id);
     return id;
   }
@@ -36,7 +36,7 @@ export function createPcRelay(db) {
   });
   member.post("/source",(req,res)=>{
     const id=req.body?.device,d=owned(req.owner);
-    if(id!==null && (!kakao(req.owner) || !d || id!==d.id)) return fail(res,403,"본인에게 등록된 PC만 사용할 수 있습니다.");
+    if(!kakao(req.owner) || !d || id!==d.id) return fail(res,403,"본인에게 등록된 PC만 사용할 수 있습니다.");
     rejectTasks(req.owner,req.memberSession);
     db.prepare("INSERT OR REPLACE INTO personal_pc_view VALUES(?,?,?)").run(req.owner,req.memberSession,id);
     res.json({ok:true});
@@ -99,8 +99,8 @@ export function createPcRelay(db) {
   });
   function forward(req,res,next) {
     const id=selection(req),expected=req.get("X-Workspace-Device");
-    if(id ? expected!==id : expected&&expected!=="sample") return fail(res,409,"PC 연결 대상이 바뀌었습니다. 새로고침하세요.");
-    if(!id)return next();
+    if(!id)return fail(res,403,"본인 카카오톡 PC를 먼저 연결하세요.");
+    if(expected!==id) return fail(res,409,"PC 연결 대상이 바뀌었습니다. 새로고침하세요.");
     const d=owned(req.owner);
     if(!d || d.id!==id) return fail(res,403,"본인 PC 연결을 확인하세요.");
     if(Date.now()-d.seen>=15000) return fail(res,503,"본인 PC가 오프라인입니다. PC 연결 프로그램과 기존 백엔드를 실행하세요.");

@@ -2,21 +2,13 @@
 import { useEffect, useState, type ReactNode } from "react";
 import {
   MessageSquare,
-  MessagesSquare,
-  Sparkles,
-  WalletCards,
-  MessageSquareText,
-  RotateCcw,
 } from "lucide-react";
-import { useMutation } from "@tanstack/react-query";
 import { LoginForm } from "./account-forms";
 import { useMembership } from "./membership";
 import { Providers } from "@/app/providers";
 import { Button } from "@/components/ui/button";
 import { useWorkspace } from "@/hooks/use-workspace";
-import { api, errorText } from "@/lib/api";
 import { PcReady } from "./pc-connection";
-import { useSampleWorkspace } from "@/hooks/use-pc";
 
 export function MemberAccess({ children }: { children: ReactNode }) {
   const { account, refresh, openLogin } = useMembership();
@@ -42,27 +34,8 @@ export function MemberAccess({ children }: { children: ReactNode }) {
             <br className="hidden sm:block" /> 공지를 보내 보세요.
           </h1>
           <p className="mt-4 max-w-sm text-sm leading-relaxed break-keep text-zinc-700 sm:text-base">
-            내 테스트 방에서 검색과 전송을 체험하세요. 카카오로 로그인하면
-            본인 Windows PC에서 직접 선택한 채팅창도 공유할 수 있어요.
+            카카오로 로그인한 뒤 본인 PC를 한 번 연결하면 내 카카오톡의 방과 대화를 사용할 수 있어요.
           </p>
-          <ol className="mt-10 hidden space-y-5 text-sm font-medium lg:block">
-            <li className="flex items-center gap-3">
-              <MessagesSquare className="size-5" />
-              프로젝트 스터디 방에서 ‘금요일’ 검색
-            </li>
-            <li className="flex items-center gap-3">
-              <Sparkles className="size-5" />
-              AI로 공지를 정리하고 테스트 방에 전송
-            </li>
-            <li className="flex items-center gap-3">
-              <WalletCards className="size-5" />
-              토스 테스트 결제로 이용권 20회 충전
-            </li>
-            <li className="flex items-center gap-3">
-              <MessageSquareText className="size-5" />
-              화면 위 피드백 버튼으로 의견 남기기
-            </li>
-          </ol>
         </div>
       </section>
       <section className="flex items-center justify-center p-6 sm:p-10">
@@ -93,60 +66,8 @@ export function MemberAccess({ children }: { children: ReactNode }) {
   );
 }
 
-export function MentorBar({ openWindows = false }: { openWindows?: boolean }) {
-  const sample = useSampleWorkspace();
-  const [confirm, setConfirm] = useState(false);
-  const reset = useMutation({
-    mutationFn: () =>
-      api.post("/api/reset", { confirm: "reset-conversations" }),
-    onSuccess: () => location.reload(),
-  });
-  if (openWindows) return <aside className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm leading-6">
-    <strong>본인 PC · 열린 창 공유</strong> · 화면 조회와 초안 입력은 PC에서 승인합니다.
-    메시지는 카카오톡에서 직접 보내세요. 검색과 테스트 전송은 ‘예시 방 둘러보기’에서 체험하세요.
-  </aside>;
-  if (!sample) return <aside className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm leading-6">
+export function MentorBar(_props: { openWindows?: boolean }) {
+  return <aside className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm leading-6">
     <strong>본인 카카오톡 PC에 연결됨</strong> · 등록된 PC의 데이터를 조회합니다. 전송 확인을 완료하면 실제 수신자에게 발송됩니다.
   </aside>;
-  return (
-    <aside className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p>
-          <strong className="mr-2">내 테스트 방</strong> 대화와 이미지는 내
-          계정에 저장됩니다. PC 창과 키는 예시이며 실제 카카오톡으로 전송되지
-          않습니다.
-        </p>
-        {!confirm && (
-          <Button size="sm" variant="ghost" onClick={() => setConfirm(true)}>
-            <RotateCcw />
-            테스트 초기화
-          </Button>
-        )}
-      </div>
-      {confirm && (
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <span>
-            내 대화와 이미지, 전송 결과, 실행 기록, 카드와 핫딜 설정을
-            초기화할까요? 크레딧, 결제와 피드백은 유지됩니다.
-          </span>
-          <Button
-            size="sm"
-            onClick={() => reset.mutate()}
-            disabled={reset.isPending}
-          >
-            초기화하기
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => setConfirm(false)}
-            disabled={reset.isPending}
-          >
-            취소
-          </Button>
-          {reset.error && <span role="alert">{errorText(reset.error)}</span>}
-        </div>
-      )}
-    </aside>
-  );
 }

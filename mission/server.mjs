@@ -30,6 +30,7 @@ const randomSecret = () => randomBytes(48).toString("hex");
 export async function createApp({
   origin = defaultOrigin,
   workspace = false,
+  sampleWorkspace = false,
   dbPath = ":memory:",
   secret = randomSecret(),
   socialProviders = {},
@@ -129,10 +130,13 @@ export async function createApp({
     next();
   });
   if (workspace) {
-    const { workspaceRouter } = await import("./workspace.mjs");
     api.use("/pc", pc.member);
-    api.use("/workspace", express.json({ limit: "24mb", inflate: false }), pc.forward);
-    api.use("/workspace", workspaceRouter(db));
+    if (sampleWorkspace) {
+      const { workspaceRouter } = await import("./workspace.mjs");
+      api.use("/workspace", workspaceRouter(db));
+    } else {
+      api.use("/workspace", express.json({ limit: "24mb", inflate: false }), pc.forward);
+    }
   }
   api.use(express.json({ limit: "16kb" }));
   api.get("/me", (req, res) =>
