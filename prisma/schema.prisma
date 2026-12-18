@@ -1,0 +1,260 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model KakaoRoom {
+  // KakaoTalk's local account hash; chat IDs are unique within an account.
+  accountId   String    @map("account_id")
+  chatId      String    @map("chat_id")
+  title       String
+  members     Int
+  unread      Int
+  keyCached   Boolean   @map("key_cached")
+  lastMessage String?   @db.Text @map("last_message")
+  // rooms --json reports local wall-clock time without a UTC offset.
+  lastUpdated DateTime? @db.Timestamp(0) @map("last_updated")
+  syncedAt    DateTime  @default(now()) @db.Timestamptz(3) @map("synced_at")
+
+  @@id([accountId, chatId])
+  @@index([accountId, lastUpdated])
+  @@map("kakao_rooms")
+}
+
+model BriefingRoute {
+  id               String        @id
+  accountId        String        @map("account_id")
+  sourceChatId     String        @map("source_chat_id")
+  destinationChatId String       @map("destination_chat_id")
+  jobs             BriefingJob[]
+  @@map("briefing_routes")
+}
+
+model BriefingJob {
+  id        Int             @id @default(autoincrement())
+  routeId   String          @map("route_id")
+  day       DateTime        @db.Date
+  publish   Boolean         @default(false)
+  state     String          @default("queued")
+  messages  Json?
+  summary   Json?
+  error     String?
+  retryAt   DateTime?       @db.Timestamptz(3) @map("retry_at")
+  route     BriefingRoute   @relation(fields: [routeId], references: [id], onDelete: Restrict)
+  cards     BriefingCard[]
+  @@unique([routeId, day])
+  @@map("briefing_jobs")
+}
+
+model BriefingCard {
+  id        Int          @id @default(autoincrement())
+  jobId     Int          @map("job_id")
+  position  Int
+  title     String
+  body      String
+  png       Bytes
+  state     String       @default("pending")
+  receipt   Json?
+  job       BriefingJob  @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  @@unique([jobId, position])
+  @@map("briefing_cards")
+}
+
+// 핫딜은 브리핑과 다른 채널·회차·전송 이력을 사용한다.
+model BcChannel {
+  id         String            @id
+  title      String
+  accountId  String?           @map("account_id")
+  chatId     String?           @map("chat_id")
+  verifiedAt DateTime?         @db.Timestamptz(3) @map("verified_at")
+  createdAt  DateTime          @default(now()) @db.Timestamptz(3) @map("created_at")
+  config     BcConfig?
+  runs       BcCollectionRun[]
+  batches    BcPublishBatch[]
+  claims     BcProductClaim[]
+  @@unique([accountId, chatId])
+  @@map("bc_channels")
+}
+
+model BcConfig {
+  channelId        String    @id @map("channel_id")
+  enabled          Boolean   @default(false)
+  minScore         Float     @default(70) @map("min_score")
+  perBatch         Int       @default(5) @map("per_batch")
+  cooldownHours    Int       @default(72) @map("cooldown_hours")
+  earlyHours       Int       @default(24) @map("early_hours")
+  priceDropBps     Int       @default(500) @map("price_drop_bps")
+  historyDays      Int       @default(7) @map("history_days")
+  historyWindow    Int       @default(14) @map("history_window")
+  freshnessMinutes Int       @default(5) @map("freshness_minutes")
+  graceMinutes     Int       @default(15) @map("grace_minutes")
+  deadlineMinutes  Int       @default(30) @map("deadline_minutes")
+  includeImage     Boolean   @default(true) @map("include_image")
+  scoreVersion     String    @default("price-v1") @map("score_version")
+  // 지정한 한국 날짜부터 7일만 당일 가격·리뷰 기준을 적용한다.
+  dailyBasisStart  DateTime? @db.Date @map("daily_basis_start")
+  updatedAt        DateTime  @updatedAt @db.Timestamptz(3) @map("updated_at")
+  channel          BcChannel @relation(fields: [channelId], references: [id], onDelete: Restrict)
+  @@map("bc_configs")
+}
+
+model BcCollectionRun {
+  id          String            @id @default(uuid())
+  channelId   String            @map("channel_id")
+  state       String            @default("queued")
+  createdAt   DateTime          @default(now()) @db.Timestamptz(3) @map("created_at")
+  finishedAt  DateTime?         @db.Timestamptz(3) @map("finished_at")
+  count       Int               @default(0)
+  coverage    Json?
+  error       String?
+  channel     BcChannel         @relation(fields: [channelId], references: [id], onDelete: Restrict)
+  snapshots   BcPriceSnapshot[]
+  @@index([channelId, createdAt])
+  @@map("bc_collection_runs")
+}
+
+model BcProduct {
+  id           String            @id @default(uuid())
+  externalId   String            @unique @map("external_id")
+  canonicalKey String            @map("canonical_key")
+  title        String
+  store        String
+  categoryId   String?           @map("category_id")
+  productUrl   String?           @map("product_url")
+  imageUrl     String?           @map("image_url")
+  updatedAt    DateTime          @updatedAt @db.Timestamptz(3) @map("updated_at")
+  snapshots    BcPriceSnapshot[]
+  links        BcAffiliateLink[]
+  @@index([canonicalKey])
+  @@map("bc_products")
+}
+
+model BcPriceSnapshot {
+  id             String            @id @default(uuid())
+  productId      String            @map("product_id")
+  runId          String            @map("run_id")
+  observedAt     DateTime          @default(now()) @db.Timestamptz(3) @map("observed_at")
+  canonicalKey   String            @map("canonical_key")
+  offerKey       String            @map("offer_key")
+  salePrice      Int?              @map("sale_price")
+  discountedPrice Int?             @map("discounted_price")
+  shipping       Int?
+  publicCost     Int?              @map("public_cost")
+  commissionRate Decimal?          @db.Decimal(8, 4) @map("commission_rate")
+  verified       Boolean           @default(false)
+  reasons        Json
+  evidence       Json
+  raw            Json
+  product        BcProduct         @relation(fields: [productId], references: [id], onDelete: Restrict)
+  run            BcCollectionRun   @relation(fields: [runId], references: [id], onDelete: Restrict)
+  candidates     BcDealCandidate[]
+  publications   BcPublication[]
+  @@index([canonicalKey, observedAt])
+  @@index([runId])
+  @@map("bc_price_snapshots")
+}
+
+model BcDealCandidate {
+  id           String           @id @default(uuid())
+  batchId      String           @map("batch_id")
+  snapshotId   String           @map("snapshot_id")
+  canonicalKey String           @map("canonical_key")
+  score        Float            @default(0)
+  scoreVersion String           @map("score_version")
+  breakdown    Json
+  reasons      Json
+  eligible     Boolean          @default(false)
+  batch        BcPublishBatch   @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  snapshot     BcPriceSnapshot  @relation(fields: [snapshotId], references: [id], onDelete: Restrict)
+  @@unique([batchId, snapshotId])
+  @@index([batchId, eligible, score])
+  @@map("bc_deal_candidates")
+}
+
+model BcAffiliateLink {
+  id        String    @id @default(uuid())
+  productId String    @map("product_id")
+  spaceId   String    @default("") @map("space_id")
+  url       String
+  createdAt DateTime  @default(now()) @db.Timestamptz(3) @map("created_at")
+  product   BcProduct @relation(fields: [productId], references: [id], onDelete: Restrict)
+  @@index([productId, createdAt])
+  @@map("bc_affiliate_links")
+}
+
+model BcPublishBatch {
+  id          String            @id @default(uuid())
+  channelId   String            @map("channel_id")
+  day         DateTime          @db.Date
+  slot        Int
+  scheduledAt DateTime          @db.Timestamptz(3) @map("scheduled_at")
+  state       String            @default("queued")
+  mode        String            @default("preview")
+  config      Json
+  error       String?
+  createdAt   DateTime          @default(now()) @db.Timestamptz(3) @map("created_at")
+  updatedAt   DateTime          @updatedAt @db.Timestamptz(3) @map("updated_at")
+  channel     BcChannel         @relation(fields: [channelId], references: [id], onDelete: Restrict)
+  candidates  BcDealCandidate[]
+  publications BcPublication[]
+  @@unique([channelId, day, slot, mode])
+  @@index([state, scheduledAt])
+  @@map("bc_publish_batches")
+}
+
+model BcPublication {
+  id           String           @id @default(uuid())
+  batchId      String           @map("batch_id")
+  position     Int
+  canonicalKey String           @map("canonical_key")
+  snapshotId   String           @map("snapshot_id")
+  accountId    String           @map("account_id")
+  chatId       String           @map("chat_id")
+  title        String
+  publicCost   Int              @map("public_cost")
+  offerKey     String           @map("offer_key")
+  text         String
+  state        String           @default("prepared")
+  exposedAt    DateTime?         @db.Timestamptz(3) @map("exposed_at")
+  createdAt    DateTime          @default(now()) @db.Timestamptz(3) @map("created_at")
+  batch        BcPublishBatch    @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  snapshot     BcPriceSnapshot   @relation(fields: [snapshotId], references: [id], onDelete: Restrict)
+  parts        BcDeliveryPart[]
+  claims       BcProductClaim[]
+  // 활성 자리의 고유 제약은 SQL partial index로 관리한다. 취소 기록은 보존한다.
+  @@index([batchId, position])
+  @@index([canonicalKey, exposedAt])
+  @@map("bc_publications")
+}
+
+model BcProductClaim {
+  id            String         @id @default(uuid())
+  channelId     String         @map("channel_id")
+  canonicalKey  String         @map("canonical_key")
+  day           DateTime       @db.Date
+  publicationId String         @unique @map("publication_id")
+  state         String         @default("reserved")
+  channel       BcChannel      @relation(fields: [channelId], references: [id], onDelete: Restrict)
+  publication   BcPublication  @relation(fields: [publicationId], references: [id], onDelete: Restrict)
+  @@unique([channelId, canonicalKey, day])
+  @@map("bc_product_claims")
+}
+
+model BcDeliveryPart {
+  id            String        @id @default(uuid())
+  publicationId String        @map("publication_id")
+  kind          String
+  requestId     String        @unique @default(uuid()) @map("request_id")
+  fingerprint   String
+  payload       Json
+  state         String        @default("prepared")
+  receipt       Json?
+  updatedAt     DateTime      @updatedAt @db.Timestamptz(3) @map("updated_at")
+  publication   BcPublication @relation(fields: [publicationId], references: [id], onDelete: Restrict)
+  @@unique([publicationId, kind])
+  @@map("bc_delivery_parts")
+}

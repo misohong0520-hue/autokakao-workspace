@@ -1,0 +1,65 @@
+{
+  "name": "agent-messenger",
+  "version": "2.43.0",
+  "source": "https://github.com/agent-messenger/agent-messenger",
+  "license": "MIT",
+  "selection": "Authentication, messaging and single-photo upload dependency closure; unmodified published JavaScript",
+  "files": [
+    {
+      "path": "src/platforms/kakaotalk/auth/kakao-login.js",
+      "sha256": "dcd3706de1c3289545beabb01947b354f668264d59380241b4de9dd86085ef1f"
+    },
+    {
+      "path": "src/platforms/kakaotalk/auth/oauth-refresh.js",
+      "sha256": "4eb3dc71a88752834a5284269ace2c8dc6680800c282821fb40880ba00079592"
+    },
+    {
+      "path": "src/platforms/kakaotalk/protocol/config.js",
+      "sha256": "da1d8f817635b63ef1dc3e9dbdf9bb425d806e005875aa7eb22ef67b0e244e00"
+    },
+    {
+      "path": "src/platforms/kakaotalk/protocol/connection.js",
+      "sha256": "9287b5dcb3ca05fc16b608ea11960011b3cbf8fa3b5c2d489fb58fefa2907918"
+    },
+    {
+      "path": "src/platforms/kakaotalk/protocol/crypto.js",
+      "sha256": "bdd189d43bad89a30f6e0708fc27cfa727238c6c582a3ded67fc14d304d8ccdd"
+    },
+    {
+      "path": "src/platforms/kakaotalk/protocol/exact-json.js",
+      "sha256": "4bc673eb8caf3c9e571aa4be1cc770a898cc22437b288a09f587fee9f4d456d1"
+    },
+    {
+      "path": "src/platforms/kakaotalk/protocol/login-response.js",
+      "sha256": "8b104074cd646545648895dc3ea12458c44a6aea4b0ec41ec0a505b031574fa1"
+    },
+    {
+      "path": "src/platforms/kakaotalk/protocol/media-uploader.js",
+      "sha256": "a54b1e665e0136d4930fa37f38ceaa4e8620eb016811ebe3cdab2a3bb328af31"
+    },
+    {
+      "path": "src/platforms/kakaotalk/protocol/message-id.js",
+      "sha256": "6400f2026676de7c79721336f350cb79d6f67532e0cfb3b9d4613665c487c30a"
+    },
+    {
+      "path": "src/platforms/kakaotalk/protocol/packet.js",
+      "sha256": "0c4a49a1c6963741f264ac5a80b513fda3c9eb01eb3cb93be36e1e69aec32183"
+    },
+    {
+      "path": "src/platforms/kakaotalk/protocol/session.js",
+      "sha256": "867192588ec50103d8a63cba781e7216e015593332300554a5b5ace5b29a31ff"
+    },
+    {
+      "path": "src/platforms/kakaotalk/protocol/types.js",
+      "sha256": "d3501e0f916b2e1adc175fdba0034ed168ed4fe5b188944af7822160362af89c"
+    },
+    {
+      "path": "src/platforms/kakaotalk/types.js",
+      "sha256": "4f465333ea02df377b34aa78fce6d2dd80337ad13e6c96ad23b4a246c68b9918"
+    },
+    {
+      "path": "src/shared/utils/stderr.js",
+      "sha256": "bafa813d0bab5252ab6f16fec7b196b3075f1be5d7e79eb8b6920c9a977dc524"
+    }
+  ]
+}

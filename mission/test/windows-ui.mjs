@@ -167,9 +167,9 @@ async function exercise(browser, mode, width) {
     } else {
       if (sample) {
         await main.getByText("최초 PC 연결 및 관리", { exact: true }).click();
-        const download = main.getByRole("link", { name: "Windows 연결 프로그램 다운로드" });
+        const download = main.getByRole("link", { name: "전체 Windows 프로젝트 다운로드" });
         assert.equal(await download.getAttribute("href"),
-          "https://github.com/misohong0520-hue/autokakao-workspace/releases/latest/download/autokakao-windows.zip");
+          "https://github.com/misohong0520-hue/autokakao-workspace/archive/refs/heads/main.zip");
         const pair = button("본인 PC 연결 코드 발급");
         assert.ok(await pair.isDisabled());
         await main.getByRole("checkbox").check();

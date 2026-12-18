@@ -1,4 +1,4 @@
-// 사용자가 선택한 Windows 창의 조회와 초안 입력를 JSON 요청으로 C# 브리지에 위임하는 경계다.
+// Windows 메모리·창·입력 처리를 JSON 요청으로 C# 브리지에 위임하는 경계다.
 import { spawn, execFile } from "node:child_process";
 import { readFile, mkdir, access, rename, rm } from "node:fs/promises";
 import { createHash, randomUUID } from "node:crypto";
@@ -26,7 +26,12 @@ let executable: Promise<string> | undefined;
 async function build() {
   if (process.platform !== "win32")
     throw new Error("카카오톡 엔진은 Windows 전용입니다.");
-  const names = ["WindowsInterop.cs", "BackgroundInput.cs", "Bridge.cs"];
+  const names = [
+    "Scanner.cs",
+    "WindowsInterop.cs",
+    "BackgroundInput.cs",
+    "Bridge.cs",
+  ];
   const hash = createHash("sha256");
   for (const name of names) hash.update(await readFile(join(directory, name)));
   const bin = join(directory, "bin");
@@ -44,6 +49,8 @@ async function build() {
   );
   const refs = [
     "System.Web.Extensions.dll",
+    "System.Windows.Forms.dll",
+    "System.Drawing.dll",
     ...[
       "UIAutomationClient.dll",
       "UIAutomationTypes.dll",
@@ -88,7 +95,6 @@ export async function native<T>(request: Record<string, unknown>): Promise<T> {
   return new Promise((resolve, reject) => {
     const child = spawn(exe, [], {
       windowsHide: true,
-      timeout: 12000,
       stdio: ["pipe", "pipe", "pipe"],
     });
     let output = "",

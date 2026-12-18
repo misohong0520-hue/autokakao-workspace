@@ -22,3 +22,11 @@ personal-pc.json*
 backend/native/bin/
 *.exe
 *.pdb
+/brandconnect/browser-profile/
+/brandconnect/settings/
+/brandconnect/.cache/
+/brandconnect/result.json
+*.dpapi
+*.edb-*
+generated/
+*.sqlite3

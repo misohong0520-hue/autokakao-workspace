@@ -1,17 +1,72 @@
 {
-  "name": "autokakao-workspace",
-  "version": "1.0.0",
+  "name": "ttj-kakao-room-store",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22.23.0" },
-  "workspaces": ["frontend"],
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
   "scripts": {
-    "test": "npm --prefix mission test",
+    "kakao": "tsx backend/src/kakao/cli.ts",
     "pc:agent": "node scripts/pc-agent.mjs",
-    "pc:check": "node scripts/pc-agent.mjs --check",
-    "pc:zip": "node scripts/windows-zip.mjs",
-    "test:windows-ui": "node mission/test/windows-ui.mjs",
-    "build": "node mission/deploy/build.mjs",
-    "start": "node mission/preview.mjs"
+    "test:engine": "tsx backend/test/engine-parity.ts",
+    "test:cold": "tsx backend/test/cold-start.ts",
+    "dev:backend": "npm --workspace backend run dev",
+    "dev:mission": "npm --prefix mission start",
+    "test:mission": "npm --prefix mission test",
+    "dev:frontend": "npm --workspace frontend run dev",
+    "build:frontend": "npm --workspace frontend run build",
+    "type": "npm --workspace backend run type && npm --workspace frontend run type",
+    "db:migrate": "prisma migrate deploy --config prisma7.config.ts",
+    "db:generate": "prisma generate --config prisma7.config.ts",
+    "db:studio": "prisma studio --config prisma7.config.ts --port 5555 --browser none",
+    "rooms:sync": "tsx scripts/sync-rooms.ts",
+    "briefing:register": "tsx scripts/briefing/main.ts register",
+    "briefing:generate": "tsx scripts/briefing/main.ts generate",
+    "briefing:dry-run": "tsx scripts/briefing/main.ts dry-run",
+    "briefing:watch": "tsx scripts/briefing/main.ts watch",
+    "briefing:status": "tsx scripts/briefing/main.ts status",
+    "briefing:resolve": "tsx scripts/briefing/main.ts resolve",
+    "briefing:install": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/briefing/startup.ps1",
+    "rooms:inspect": "node --import tsx scripts/protocol/main.mjs inspect",
+    "kakao:login": "node --import tsx scripts/protocol/main.mjs check-session --interactive",
+    "kakao:session": "node --import tsx scripts/protocol/main.mjs check-session",
+    "kakao:session-status": "node --import tsx scripts/protocol/main.mjs status",
+    "test:protocol": "node --import tsx --test backend/test/protocol-inspection.test.mjs && tsx backend/test/protocol-inventory.ts",
+    "test:protocol-preflight": "node --import tsx scripts/protocol/main.mjs preflight",
+    "test:delivery": "node --import tsx --test backend/test/protocol-delivery.test.mjs && tsx backend/test/protocol-api.test.ts",
+    "test:media": "node --import tsx --test backend/test/protocol-media.test.mjs",
+    "test:briefing": "node --import tsx --test backend/test/briefing-publication.test.mjs",
+    "test:runtime": "node --import tsx --test backend/test/runtime-independence.test.mjs",
+    "brandconnect:status": "tsx scripts/brandconnect/main.ts status",
+    "brandconnect:session": "tsx scripts/brandconnect/main.ts session",
+    "brandconnect:register": "tsx scripts/brandconnect/main.ts register",
+    "brandconnect:collect": "tsx scripts/brandconnect/main.ts collect",
+    "brandconnect:verify": "tsx scripts/brandconnect/main.ts verify",
+    "brandconnect:preview": "tsx scripts/brandconnect/main.ts preview",
+    "brandconnect:publish": "tsx scripts/brandconnect/main.ts publish",
+    "brandconnect:enable": "tsx scripts/brandconnect/main.ts enable",
+    "brandconnect:disable": "tsx scripts/brandconnect/main.ts disable",
+    "brandconnect:watch": "tsx scripts/brandconnect/main.ts watch",
+    "brandconnect:install": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/brandconnect/startup.ps1",
+    "brandconnect:card-sample": "tsx scripts/brandconnect/card-sample.ts",
+    "brandconnect:card-format": "tsx scripts/brandconnect/card-format.ts",
+    "test:brandconnect": "node --import tsx --test backend/test/brandconnect.test.ts backend/test/card-approval.test.ts backend/test/card-renderer.test.ts"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "pg": "^8.16.3"
+  },
+  "devDependencies": {
+    "dotenv": "^16.6.1",
+    "prisma": "7.10.1",
+    "tsx": "^4.20.6"
+  },
+  "overrides": {
+    "@prisma/config": {
+      "effect": "^3.22.6"
+    },
+    "ws": "^8.23.1"
   }
 }

@@ -51,13 +51,13 @@ export default function PcConnection(){
           <ol className="ml-5 list-decimal space-y-2">
             <li>본인 Windows PC에 Node.js 22.23 이상을 준비하고 카카오톡에 로그인하세요.</li>
             <li>
-              <a className="font-semibold underline underline-offset-4" href="https://github.com/misohong0520-hue/autokakao-workspace/releases/latest/download/autokakao-windows.zip">Windows 연결 프로그램 다운로드</a>
-              후 ZIP 압축을 모두 풀고 <code className="break-all">Start-Autokakao.cmd</code>를 실행하세요. npm 설치 명령은 필요 없습니다.
+              <a className="font-semibold underline underline-offset-4" href="https://github.com/misohong0520-hue/autokakao-workspace/archive/refs/heads/main.zip">전체 Windows 프로젝트 다운로드</a>
+              후 ZIP 압축을 모두 풀고 프로젝트 폴더에서 <code>npm.cmd ci</code>와 <code>npm.cmd run db:generate</code>를 실행하세요.
             </li>
             <li>아래에서 연결 코드를 발급하고 표시된 명령을 실행 창에 붙여 넣으세요. 압축을 푼 폴더의 PowerShell에서도 직접 실행할 수 있습니다.</li>
             <li>PC 카카오톡에서 채팅창을 열고 연결 프로그램에서 공유할 창 번호를 선택한 뒤 웹을 새로고침하세요. 실행할 때마다 공유할 창을 선택합니다.</li>
           </ol>
-          <p>공개 연결 프로그램은 열린 채팅창의 화면 조회와 초안 입력을 지원합니다. PC에서 요청을 승인하고 전송은 카카오톡에서 직접 하세요. <a className="font-semibold underline underline-offset-4" href="https://github.com/misohong0520-hue/autokakao-workspace/blob/main/MENTOR_GUIDE.md" target="_blank" rel="noopener noreferrer">멘토 사용 안내</a></p>
+          <p>전체 Windows 엔진으로 본인 PC의 방·대화·검색·전송을 사용할 수 있습니다. 실제 발송은 웹 화면에서 대상과 내용을 확인하고 진행하세요. <a className="font-semibold underline underline-offset-4" href="https://github.com/misohong0520-hue/autokakao-workspace/blob/main/MENTOR_GUIDE.md" target="_blank" rel="noopener noreferrer">멘토 사용 안내</a></p>
           <label className="flex items-start gap-2">
             <input type="checkbox" checked={confirm} onChange={e=>setConfirm(e.target.checked)} className="mt-1"/>
             <span>웹과 PC에서 본인 계정을 사용 중이며, 공유한 창 제목과 승인한 조회 결과가 웹앱으로 전달되는 것을 확인했습니다.</span>

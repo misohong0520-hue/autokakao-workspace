@@ -1,100 +1,108 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Web.Script.Serialization;
 using System.Windows.Automation;
+using System.Windows.Forms;
 
-// Public Windows build. Only a chat opened by the local user can be selected.
-// No command accepts paths, process IDs or handles from the web client.
+// Windows-only operations. File, database, crypto and command logic live in TypeScript.
 public static class Bridge {
-  static readonly JavaScriptSerializer Json = new JavaScriptSerializer();
-  static string S(Dictionary<string,object> r, string key) {
-    return r.ContainsKey(key) ? Convert.ToString(r[key]) : "";
-  }
-
-  static List<object> Windows() {
-    int session = Process.GetCurrentProcess().SessionId;
-    var ids = new HashSet<int>();
-    foreach (Process p in Process.GetProcessesByName("KakaoTalk")) {
-      using (p) { try { if (p.SessionId == session) ids.Add(p.Id); } catch {} }
-    }
-    var found = new List<object>();
-    if (ids.Count == 0) return found;
-    var wins = AutomationElement.RootElement.FindAll(TreeScope.Children,
-      new PropertyCondition(AutomationElement.ClassNameProperty, "EVA_Window_Dblclk"));
-    foreach (AutomationElement w in wins) {
-      try {
-        var h = new IntPtr(w.Current.NativeWindowHandle);
-        string title = w.Current.Name;
-        if (!ids.Contains(w.Current.ProcessId) || h == IntPtr.Zero ||
-            !TtjKakaoNative.IsWindowVisible(h) || String.IsNullOrWhiteSpace(title) ||
-            title == "카카오톡" || title == "KakaoTalk" ||
-            TtjKakaoBg.FindChildByClass(h,"RICHEDIT50W") == IntPtr.Zero) continue;
-        found.Add(new Dictionary<string,object> {
-          {"title",title}, {"class",w.Current.ClassName}, {"hwnd",h.ToInt64()}, {"pid",w.Current.ProcessId}
-        });
-      } catch (ElementNotAvailableException) {}
-    }
+  static JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue, RecursionLimit = 128 };
+  static string S(Dictionary<string,object> r, string key, string fallback = "") { return r.ContainsKey(key) && r[key] != null ? Convert.ToString(r[key]) : fallback; }
+  static bool B(Dictionary<string,object> r, string key) { return r.ContainsKey(key) && Convert.ToBoolean(r[key]); }
+  static Process[] Processes() { int session = Process.GetCurrentProcess().SessionId; return Process.GetProcessesByName("KakaoTalk").Where(p => { try { return p.SessionId == session; } catch { return false; } }).ToArray(); }
+  static List<Dictionary<string,object>> Windows() {
+    var ids = new HashSet<int>(Processes().Select(p => p.Id));
+    var found = new List<Dictionary<string,object>>();
+    var wins = AutomationElement.RootElement.FindAll(TreeScope.Children, Condition.TrueCondition);
+    foreach (AutomationElement w in wins) { try {
+      if (!ids.Contains(w.Current.ProcessId)) continue;
+      found.Add(new Dictionary<string,object> { {"title",w.Current.Name}, {"class",w.Current.ClassName}, {"hwnd",(long)w.Current.NativeWindowHandle}, {"pid",w.Current.ProcessId} });
+    } catch {} }
     return found;
   }
-
   static IntPtr CheckedWindow(Dictionary<string,object> r) {
-    var hits = Windows().Cast<Dictionary<string,object>>()
-      .Where(w => (string)w["title"] == S(r,"title")).ToList();
-    if (hits.Count != 1 || S(hits[0],"hwnd") != S(r,"hwnd") || S(hits[0],"pid") != S(r,"pid"))
-      throw new Exception("채팅창이 바뀌었습니다. Windows에서 다시 선택하세요.");
-    var h = new IntPtr(Convert.ToInt64(r["hwnd"]));
-    if (TtjKakaoNative.IsIconic(h)) throw new Exception("최소화한 채팅창을 다시 열어 주세요.");
-    return h;
+    long h = Convert.ToInt64(r["hwnd"]); string title = S(r,"title");
+    if (!Windows().Any(w => Convert.ToInt64(w["hwnd"]) == h && (string)w["title"] == title)) throw new Exception("Target KakaoTalk window changed.");
+    return new IntPtr(h);
   }
-
+  static bool Foreground(IntPtr h) {
+    if (TtjKakaoNative.IsIconic(h)) TtjKakaoNative.ShowWindow(h,9);
+    TtjKakaoNative.keybd_event(0x12,0,0,IntPtr.Zero); TtjKakaoNative.keybd_event(0x12,0,2,IntPtr.Zero);
+    uint pid; uint target = TtjKakaoNative.GetWindowThreadProcessId(h,out pid), current = TtjKakaoNative.GetCurrentThreadId();
+    TtjKakaoNative.AttachThreadInput(current,target,true);
+    bool ok;
+    try { TtjKakaoNative.BringWindowToTop(h); TtjKakaoNative.ShowWindow(h,5); ok = TtjKakaoNative.SetForegroundWindow(h); }
+    finally { TtjKakaoNative.AttachThreadInput(current,target,false); }
+    if (!ok) TtjKakaoNative.SwitchToThisWindow(h,true);
+    Thread.Sleep(350); return TtjKakaoNative.GetForegroundWindow() == h;
+  }
   static object Run(Dictionary<string,object> r) {
-    string op = S(r,"op");
-    if (op == "check") return new {ready=true};
-    if (op == "windows") return new {windows=Windows()};
-    if (op != "peek" && op != "stage") throw new Exception("지원하지 않는 창 작업입니다.");
-    IntPtr h = CheckedWindow(r);
-    if (op == "peek") {
-      var el = AutomationElement.FromHandle(h);
-      var lines = new List<string>();
-      var children = el.FindAll(TreeScope.Descendants,
-        new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Text));
-      foreach (AutomationElement t in children) {
-        try {
-          if (t.Current.IsOffscreen || t.Current.IsPassword) continue;
-          string line = t.Current.Name;
-          if (!String.IsNullOrWhiteSpace(line)) lines.Add(line.Substring(0, Math.Min(line.Length, 500)));
-          if (lines.Count >= 30) break;
-        } catch (ElementNotAvailableException) {}
-      }
-      return new {lines=lines};
+    string op=S(r,"op");
+    if(op=="state") {
+      var wins=Windows(); var procs=Processes();
+      bool logged=wins.Any(w=>TtjKakaoNative.HasChildTitled(new IntPtr(Convert.ToInt64(w["hwnd"])),"OnlineMainView"));
+      string path=S(r,"appPath"); string version=File.Exists(path)?FileVersionInfo.GetVersionInfo(path).ProductVersion:null;
+      return new { running=procs.Length>0, loggedIn=logged, pids=procs.Select(p=>p.Id).ToArray(), windows=wins, version=version, sessionId=Process.GetCurrentProcess().SessionId };
     }
-    string text = S(r,"text");
-    if (String.IsNullOrWhiteSpace(text) || text.Length > 2000 || text.Contains("\0"))
-      throw new Exception("초안은 1~2,000자까지 입력할 수 있습니다.");
-    var edit = TtjKakaoBg.FindChildByClass(h,"RICHEDIT50W");
-    if (edit == IntPtr.Zero || TtjKakaoBg.GetText(edit).Length > 0)
-      throw new Exception("입력창이 없거나 기존 초안이 있습니다. 채팅창을 확인해 주세요.");
-    TtjKakaoBg.SetInput(edit,text);
-    Thread.Sleep(120);
-    if (TtjKakaoBg.GetText(edit).Replace("\r","").TrimEnd('\n') != text.Replace("\r","").TrimEnd('\n'))
-      throw new Exception("입력 결과를 PC에서 확인하세요. 자동으로 전송하지 않았습니다.");
-    return new {ok=true, staged=true, sent=false};
+    if(op=="scan") {
+      int pid=Convert.ToInt32(r["pid"]);
+      if(!Processes().Any(p=>p.Id==pid)) throw new Exception("Scanner target must be KakaoTalk in this Windows session.");
+      var hot=((IEnumerable)r["hot"]).Cast<object>().Select(x=>Convert.ToInt64(x)).ToArray();
+      return new { result=TtjKakaoFastScan.Scan(pid,Convert.FromBase64String(S(r,"ct")),Convert.FromBase64String(S(r,"iv80")),Convert.FromBase64String(S(r,"iv48")),Convert.ToInt32(r["count"]),Convert.ToInt32(r["step"]),hot,Environment.ProcessorCount) };
+    }
+    var h=CheckedWindow(r);
+    if(op=="peek") {
+      var el=AutomationElement.FromHandle(h); var texts=new List<string>();
+      var children=el.FindAll(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Text));
+      foreach(AutomationElement child in children) { try { string t=child.Current.Name; if(!string.IsNullOrWhiteSpace(t)) texts.Add(t); }catch{} }
+      return new {room=S(r,"title"),lines=texts,note="Best-effort UIA text; most KakaoTalk message bubbles are not exposed."};
+    }
+    if(op!="send") throw new Exception("Unknown native operation.");
+    // The web API and briefing watcher are separate Node processes. Serialize their
+    // Windows input and clipboard operations in the current interactive session.
+    using(var mutex=new Mutex(false,"Local\\TTJ-KakaoNodeInput")) {
+      try { mutex.WaitOne(); } catch(AbandonedMutexException) {}
+      try { return Send(r); } finally { mutex.ReleaseMutex(); }
+    }
   }
-
-  [STAThread] public static int Main() {
-    Console.InputEncoding=new UTF8Encoding(false);
-    Console.OutputEncoding=new UTF8Encoding(false);
-    try {
-      var request=Json.Deserialize<Dictionary<string,object>>(Console.In.ReadToEnd());
-      Console.Write(Json.Serialize(new {ok=true,data=Run(request)}));
-      return 0;
-    } catch (Exception e) {
-      Console.Write(Json.Serialize(new {ok=false,error=e.Message}));
-      return 1;
+  static object Send(Dictionary<string,object> r) {
+    var h=CheckedWindow(r);
+    string text=S(r,"text"); string image=S(r,"image"); bool stage=B(r,"stage"), foreground=B(r,"foreground"); bool closed=false;
+    if(!foreground) {
+      if(image.Length>0) throw new Exception("Background image send is not supported.");
+      var edit=TtjKakaoBg.FindChildByClass(h,"RICHEDIT50W");
+      if(edit==IntPtr.Zero) throw new Exception("RICHEDIT50W input control not found. Open the room as a separate window.");
+      TtjKakaoBg.SetInput(edit,text); Thread.Sleep(120);
+      if(TtjKakaoBg.GetText(edit).Replace("\r","").TrimEnd('\n')!=text.Replace("\r","").TrimEnd('\n')) throw new Exception("Input verification failed; no message was sent.");
+      if(!stage) {
+        TtjKakaoBg.PostMessage(edit,TtjKakaoBg.WM_KEYDOWN,(IntPtr)13,(IntPtr)0x001C0001);
+        TtjKakaoBg.PostMessage(edit,TtjKakaoBg.WM_KEYUP,(IntPtr)13,new IntPtr(0xC01C0001L)); Thread.Sleep(350);
+      }
+    } else {
+      if(!Foreground(h)) throw new Exception("Cannot focus the target KakaoTalk window.");
+      var el=AutomationElement.FromHandle(h); var rect=el.Current.BoundingRectangle;
+      TtjKakaoNative.SetCursorPos((int)(rect.X+rect.Width/2),(int)(rect.Y+rect.Height-55)); Thread.Sleep(120);
+      TtjKakaoNative.mouse_event(2,0,0,0,IntPtr.Zero); TtjKakaoNative.mouse_event(4,0,0,0,IntPtr.Zero); Thread.Sleep(160);
+      SendKeys.SendWait("^a"); Thread.Sleep(80); SendKeys.SendWait("{DEL}"); Thread.Sleep(80);
+      string[] lines=text.Split('\n');
+      for(int i=0;i<lines.Length;i++) {
+        if(lines[i].Length>0){Clipboard.SetText(lines[i]);Thread.Sleep(130);SendKeys.SendWait("^v");Thread.Sleep(140);}
+        if(i<lines.Length-1){TtjKakaoNative.keybd_event(0x10,0,0,IntPtr.Zero);TtjKakaoNative.keybd_event(13,0,0,IntPtr.Zero);TtjKakaoNative.keybd_event(13,0,2,IntPtr.Zero);TtjKakaoNative.keybd_event(0x10,0,2,IntPtr.Zero);Thread.Sleep(120);}
+      }
+      if(image.Length>0){using(var img=System.Drawing.Image.FromFile(image)){Clipboard.SetImage(img);Thread.Sleep(150);SendKeys.SendWait("^v");Thread.Sleep(500);}}
+      if(!stage){SendKeys.SendWait("{ENTER}");Thread.Sleep(350);if(!B(r,"keep")){if(Foreground(h)){SendKeys.SendWait("{ESC}");closed=true;}}}
     }
+    return stage?(object)new {ok=true,staged=true,room=S(r,"title")} : new {ok=true,sent=true,room=S(r,"title"),closed=closed};
+  }
+  [STAThread] public static int Main() {
+    Console.InputEncoding=new UTF8Encoding(false); Console.OutputEncoding=new UTF8Encoding(false);
+    try {var request=json.Deserialize<Dictionary<string,object>>(Console.In.ReadToEnd()); Console.Write(json.Serialize(new {ok=true,data=Run(request)}));return 0;}
+    catch(Exception e){Console.Write(json.Serialize(new {ok=false,error=e.Message}));return 1;}
   }
 }

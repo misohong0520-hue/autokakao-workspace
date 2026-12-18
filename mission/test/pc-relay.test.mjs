@@ -7,10 +7,8 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {setTimeout as delay} from "node:timers/promises";
 import {createApp} from "../server.mjs";
-import { windowsWorkspace } from "../../backend/src/kakao/windows-workspace.mjs";
-import { parsePairInput, runAgent } from "../../scripts/pc-agent.mjs";
-
-
+import {pcPath,pinPcRequest} from "../../shared/pc-path.mjs";
+import {checkedTask,executeLocal,personalExecutor} from "../../scripts/pc-agent.mjs";
 const origin="https://workspace.example",actualFetch=globalThis.fetch;
 const providers={kakao:{clientId:"test-kakao",clientSecret:"fixture-only"}};
 const accountA="a".repeat(40),accountB="b".repeat(40);
@@ -140,106 +138,37 @@ test("pair codes require a live Kakao session, local confirmation, expire and re
   assert.equal((await f.agent(replacement.token,"/poll")).status,200);
 });
 
-test("the PC launcher accepts only our command or a single code, never a shell command",()=>{
-  const code="a".repeat(32);
-  const command="node scripts/pc-agent.mjs --server https://autokakao.hongsik.blog --code "+code+" --confirm-own-pc --install-startup";
-  assert.deepEqual(parsePairInput(command), {code, startup:true});
-  assert.deepEqual(parsePairInput(code), {code, startup:false});
-  for (const input of [command+" && echo",command.replace(".blog",".blog.example"),command.replace(code,"invalid"),""])
-    assert.throws(()=>parsePairInput(input));
+test("worker uses pinned accounts and rejects a changed Windows account without executing",async()=>{
+  const task={id:"task",method:"POST",path:"/api/jobs",body:{command:"read",room:"예시 방"},account:accountA};
+  let calls=0;
+  const execute=async t=>{calls++;assert.equal(t.body.user,accountA);return {status:202};};
+  await checkedTask(task,{account:accountA},async()=>({engine:"node-native",activeAccount:accountA}),execute);
+  assert.equal(calls,1);
+  await assert.rejects(checkedTask(task,{account:accountA},async()=>({engine:"node-native",activeAccount:accountB}),execute),/계정이 변경/);
+  assert.equal(calls,1);
+  assert.throws(()=>pinPcRequest({...task,body:{command:"rooms",user:accountB}},accountA),/연결한/);
+  assert.equal(pinPcRequest({method:"GET",path:"/api/protocol/session"},accountA).path,"/api/protocol/session?user="+accountA);
+  for(const path of ["https://example.com","/api/../.env","/api/jobs/%2e%2e","/api/jobs?x=%0a"])assert.equal(pcPath("GET",path),false);
+  const r=await executeLocal(task,async(url,init)=>{
+    assert.equal(url,"http://127.0.0.1:3001/api/jobs");assert.equal(init.headers.Authorization,undefined);
+    return Response.json({id:"local-job"},{status:202});
+  });
+  assert.equal(r.status,202);
 });
 
-test("the actual polling client talks to the relay, exposing only an approved synthetic chat",async t=>{
-  const f=await fixture(t), cookie=await f.login("a"), pc=await f.pair(cookie,accountA);
-  const w={title:"테스트 창",hwnd:33,pid:45}, other={title:"비공개 창",hwnd:47,pid:56};
-  const onScreen=[w,other];
-  const approvals=[],calls=[];
-  let approved=false;
-  const workspace=windowsWorkspace({
-    account:accountA,
-    approve:async request=>{approvals.push(request);return approved;},
-    call:async req=>{
-      calls.push(req.op);
-      if(req.op==="windows")return {windows:onScreen};
-      assert.equal(req.hwnd,33);
-      if(req.op==="peek")return {lines:["예시 문장"]};
-      assert.equal(req.op,"stage");
-      return {ok:true,staged:true,sent:false};
-    }
-  });
-  const controller=new AbortController();
-  let workerError;
-  const worker=runAgent(pc,workspace,controller.signal,async(config,path,body)=>{
-    const r=await f.agent(config.token,"/"+path,body);
-    if(!r.ok){workerError=r.status;controller.abort();throw Error("Mock relay HTTP "+r.status);}
-    return r.status===204?undefined:r.json();
-  });
-  t.after(async()=>{controller.abort();await worker;});
-  const endpoint="/mission-api/workspace/api/jobs";
-  const request=(suffix="",body)=>f.request(endpoint+suffix,{cookie,device:pc.id,body});
-  async function execute(body){
-    const r=await request("",body);assert.equal(r.status,202);
-    const {id}=await r.json();
-    for(let n=0;n<12;n++){
-      const r=await request("/"+id);assert.equal(r.status,200);
-      const job=await r.json();
-      if(job.state==="done"||job.state==="failed")return job;
-      await delay(30);
-    }
-    assert.fail("job timeout");
-  }
-  assert.equal((await execute({command:"ping"})).result.source,"open-windows");
-  assert.deepEqual((await execute({command:"rooms"})).result.rooms,[]);
-  await workspace.select(w);
-  const rooms=(await execute({command:"rooms"})).result;
-  assert.equal(rooms.count,1);
-  assert.equal(rooms.rooms[0].title,w.title);
-  assert.ok(!JSON.stringify(rooms).includes(other.title));
-  const windows=(await execute({command:"windows"})).result;
-  assert.deepEqual(windows.windows,[{title:w.title,isMain:false,hwnd:1}]);
-  const peek={command:"peek",room:w.title};
-  assert.equal((await execute(peek)).state,"failed");
-  assert.ok(!calls.includes("peek"));
-  approved=true;
-  const shown=await execute(peek);
-  assert.deepEqual(shown.result.lines,["예시 문장"]);
-  const draft={command:"send",room:w.title,chatId:rooms.rooms[0].chatId,text:"예시",transport:"window",me:false};
-  assert.equal((await execute({...draft,dryRun:true})).result.status,"dry-run");
-  assert.ok(!calls.includes("stage"));
-  assert.equal((await execute({...draft,stage:true})).result.sent,false);
-  assert.equal(approvals.length,3);
-  assert.equal(calls.filter(op=>op==="stage").length,1);
-  workspace.clear();
-  assert.equal((await request("/"+shown.id)).status,404);
-  assert.equal(workerError,undefined);
-  controller.abort();await worker;
-});
-
-test("no automatic send or other PC operations, reject ambiguous titles and changed windows",async()=>{
-  const w={title:"채팅방",hwnd:6,pid:1};
-  let wins=[w,{...w,hwnd:9}], sensitive=0;
-  const ws=windowsWorkspace({account:accountA,approve:async()=>{wins=[{...w,pid:2}];return true;},
-    call:async r=>{ if(r.op!=="windows")sensitive++;return {windows:wins}; }});
-  assert.deepEqual(await ws.choices(),[]);
-  await assert.rejects(ws.select(w));
-  wins=[w];await ws.select(w);
-  const request=(body,path="/api/jobs",method="POST")=>ws.execute({id:randomUUID(),method,path,body,account:accountA});
-  async function job(body){
-    const r=await request(body);
-    if(r.status!==202)return r;
-    const id=JSON.parse(r.data).id;
-    await delay(10);
-    return JSON.parse((await request(undefined,"/api/jobs/"+id,"GET")).data);
-  }
-  assert.equal((await request({command:"keys"})).status,400);
-  assert.equal((await request({command:"rooms",user:accountB})).status,403);
-  assert.equal((await request({},"/api/protocol/login")).status,400);
-  const {chatId}=(await job({command:"rooms"})).result.rooms[0];
-  const draft={command:"send",room:w.title,chatId,text:"연습",transport:"window"};
-  for(const extra of [{},{stage:false},{stage:true,me:true},{stage:true,room:"다른 방"},{stage:true,chatId:"x"},{stage:true,image:"x"},{stage:true,text:"가".repeat(2001)}]){
-    assert.equal((await job({...draft,...extra})).state,"failed");
-  }
-  await job({...draft,stage:true});
-  assert.equal(sensitive,0);
-  assert.equal(ws.current(),null);
+test("email members cannot register a PC and prior local jobs are not exposed",async t=>{
+  const f=await fixture(t);
+  const signup=await f.request("/api/auth/sign-up/email",{body:{name:"이메일 회원",email:randomUUID()+"@example.com",password:randomUUID()}});
+  assert.equal(signup.status,200);
+  const cookie=signup.headers.getSetCookie().map(v=>v.split(";")[0]).join("; ");
+  assert.equal((await (await f.member(cookie,"/")).json()).canPair,false);
+  assert.equal((await f.member(cookie,"/pair-code",{})).status,403);
+  const execute=personalExecutor(async task=>({
+    id:task.id,status:task.method==="POST"?202:200,type:"application/json",
+    data:JSON.stringify(task.method==="POST"?{id:"owned-job"}:task.path==="/api/jobs"?[{id:"owned-job"},{id:"other-local-job"}]:{id:"owned-job",state:"done"}),
+  }));
+  assert.equal((await execute({method:"GET",path:"/api/jobs/other-local-job"})).status,404);
+  await execute({method:"POST",path:"/api/jobs",body:{command:"rooms"}});
+  assert.deepEqual(JSON.parse((await execute({method:"GET",path:"/api/jobs"})).data),[{id:"owned-job"}]);
+  assert.equal((await execute({method:"GET",path:"/api/jobs/owned-job"})).status,200);
 });
