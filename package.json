@@ -1,0 +1,13 @@
+{
+  "name": "autokakao-workspace",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.23.0" },
+  "workspaces": ["frontend"],
+  "scripts": {
+    "test": "npm --prefix mission test",
+    "build": "node mission/deploy/build.mjs",
+    "start": "node mission/preview.mjs"
+  }
+}
