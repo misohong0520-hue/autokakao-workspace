@@ -6,6 +6,7 @@ import { LoaderCircle, Send, ShieldCheck, Sparkles, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import {startWindowsApp} from "@/lib/windows-session";
 
 const primary =
   "h-11 w-full bg-yellow-300 font-semibold text-zinc-950 hover:bg-yellow-400";
@@ -117,6 +118,7 @@ export function LoginForm({
 
   async function socialLogin(provider: Provider) {
     if (busy) return;
+    if(provider==="kakao"){sessionStorage.removeItem("autokakao-windows-wake");startWindowsApp();}
     setRedirecting(provider);
     setError("");
     try {

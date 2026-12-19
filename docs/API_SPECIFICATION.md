@@ -47,6 +47,9 @@ AI는 설정과 이용 횟수가 필요합니다. mode는 polish, notice, summar
 | POST | /mission-api/pc/pair-code | 최초 연결 코드와 만료 시각 |
 | POST | /mission-api/pc/source | 본인 등록 장비 선택 |
 | POST | /mission-api/pc/disconnect | 본인 장비 연결 해제 |
+| POST | /mission-api/pc/activate | 로그인 세션에 본인 device를 연결해 에이전트 작업 시작 허용 |
+| POST | /mission-api/pc/deactivate | 현재 로그인 세션의 PC 사용 종료 |
+| POST | /mission-api/pc-agent/lifecycle | 장비 인증 후 유효한 웹 사용 세션 존재 여부 확인 |
 | POST | /mission-api/pc-agent/pair | 최초 장비 등록, 확인 정보 필요 |
 | POST | /mission-api/pc-agent/poll | 인증된 에이전트에 작업 전달 |
 | POST | /mission-api/pc-agent/result | 장비의 처리 결과 회신 |
@@ -110,6 +113,8 @@ AWS에서 접근할 때는 /mission-api/workspace 뒤에 위 경로를 붙입니
 ### Socket.IO
 
 Windows 로컬 서버의 job 이벤트는 작업 상태 변경을 알립니다. 큰 result는 작업 조회 API에서 받습니다. AWS와 개인 PC의 운영 중계는 HTTP 폴링입니다. 두 사용자 Socket.IO 시험용 허브는 별도 테스트이며 이 공개 서비스의 회원 중계를 교체하지 않았습니다.
+
+PC poll 응답의 sessionActive가 false이면 세션에 맞춰 실행된 에이전트는 종료합니다. 로그아웃만으로 최초 PC 등록과 장비 자격을 삭제하지는 않으므로 다음 로그인에서 같은 등록을 재사용합니다.
 
 ## 상품 자동화
 

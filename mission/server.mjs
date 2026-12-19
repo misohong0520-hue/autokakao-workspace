@@ -1,7 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID, randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
-import { join, resolve, dirname } from "node:path";
+import { join, resolve, dirname, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import express from "express";
 import { betterAuth } from "better-auth";
@@ -11,6 +11,7 @@ import { z } from "zod";
 import { mountPayments } from "./payments.mjs";
 import { vertexGenerator } from "./vertex.mjs";
 import { socialCredentials, socialOptions } from "./auth-social.mjs";
+import { macVersion, macFilename } from "./mac-installer.mjs";
 import { createPcRelay } from "./pc-relay.mjs";
 
 const defaultOrigin = "http://127.0.0.1:3000";
@@ -76,6 +77,8 @@ export async function createApp({
     CREATE INDEX IF NOT EXISTS reserved ON usage(owner,done,createdAt);
   `);
   app.locals.db = db;
+  const installerPath=resolve(process.env.MISSION_PC_INSTALLER??fileURLToPath(new URL('./downloads/AutokakaoSetup.exe',import.meta.url)));
+  const macInstallerPath=resolve(process.env.MISSION_MAC_INSTALLER??fileURLToPath(new URL('./downloads/'+macFilename,import.meta.url)));
   const pc = workspace ? createPcRelay(db) : null;
   app.disable("x-powered-by");
   app.use((req, res, next) => {
@@ -110,10 +113,18 @@ export async function createApp({
   app.get(["/api/auth/callback/google", "/api/auth/callback/kakao"], handler);
   const api = express.Router();
   app.use("/mission-api", api);
-  api.get('/pc-installer/mac-arm64',(_req,res)=>fail(res,410,'Mac 버전은 지원하지 않습니다. Windows 버전을 이용하세요.'));
   api.get("/health", (_req, res) =>
     res.json({ ok: db.prepare("SELECT 1 as ok").get().ok === 1 }),
   );
+  api.get('/pc-installer',(_req,res)=>{
+    if(!workspace||!existsSync(installerPath))return fail(res,503,'설치 프로그램을 준비 중입니다. 잠시 후 다시 시도하세요.');
+    res.download(installerPath,'AutokakaoSetup.exe');
+  });
+  api.get('/pc-installer/status',(_req,res)=>res.json({
+    available:workspace&&existsSync(installerPath),
+    macArm64Available:false,
+    macArm64Version:macVersion,
+  }));
   const balance = db.prepare("SELECT credits FROM wallet WHERE owner=?");
   if (pc) api.use("/pc-agent", pc.agent);
   const payReady =
@@ -130,6 +141,13 @@ export async function createApp({
     db.prepare("INSERT OR IGNORE INTO wallet VALUES(?,3)").run(req.owner);
     next();
   });
+  // Require the same Kakao membership as pairing, even for HEAD and Range.
+  // This also works before the member has registered a computer.
+  api.get('/pc-installer/mac-arm64',(req,res)=>{
+    if(!pc?.canPair(req.owner))return fail(res,403,'설치 프로그램을 받으려면 카카오로 로그인하세요.');
+    return fail(res,410,'Mac 버전은 지원하지 않습니다. Windows 버전을 이용하세요.');
+  });
+
   if (workspace) {
     api.use("/pc", pc.member);
     if (sampleWorkspace) {

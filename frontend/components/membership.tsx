@@ -14,6 +14,7 @@ import { CircleUserRound, ExternalLink, Sparkles, X } from "lucide-react";
 import { FeedbackForm, LoginForm } from "@/components/account-forms";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {endWindowsSession} from "@/lib/windows-session";
 
 type Account = {
   id: string;
@@ -96,6 +97,7 @@ export function MembershipProvider({ children }: { children: ReactNode }) {
 
   const logout = useMutation({
     mutationFn: async () => {
+      await endWindowsSession();
       const response = await postEmpty("/api/auth/sign-out");
       if (!response.ok && response.status !== 401) throw new Error();
     },

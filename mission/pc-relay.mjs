@@ -1,4 +1,5 @@
 import express from "express";
+import {mountPcSetup} from "./pc-setup.mjs";
 import {createHash,randomBytes,randomUUID} from "node:crypto";
 import {pcPath,pinPcRequest} from "../shared/pc-path.mjs";
 
@@ -8,6 +9,8 @@ const fail=(res,status,error)=>res.status(status).json({error});
 export function createPcRelay(db) {
   // Personal bindings use their own tables. Old experimental shared-PC rows are never used.
   db.exec("CREATE TABLE IF NOT EXISTS personal_pc(id TEXT PRIMARY KEY,owner TEXT NOT NULL,name TEXT NOT NULL,account TEXT NOT NULL,token TEXT NOT NULL,seen INTEGER NOT NULL,revoked INTEGER NOT NULL DEFAULT 0); CREATE INDEX IF NOT EXISTS personal_pc_owner ON personal_pc(owner,revoked); CREATE TABLE IF NOT EXISTS personal_pc_code(digest TEXT PRIMARY KEY,owner TEXT NOT NULL,session TEXT NOT NULL,expires INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS personal_pc_view(owner TEXT NOT NULL,session TEXT NOT NULL,device TEXT,PRIMARY KEY(owner,session));");
+  if(!db.prepare('PRAGMA table_info(personal_pc)').all().some(c=>c.name==='platform'))db.exec("ALTER TABLE personal_pc ADD COLUMN platform TEXT NOT NULL DEFAULT 'win32'");
+  db.exec("CREATE TABLE IF NOT EXISTS personal_pc_presence(owner TEXT NOT NULL,session TEXT NOT NULL,device TEXT NOT NULL,PRIMARY KEY(owner,session))");
   const tasks=new Map(), agent=express.Router(), member=express.Router();
   const owned=(owner)=>db.prepare("SELECT * FROM personal_pc WHERE owner=? AND revoked=0 ORDER BY rowid DESC LIMIT 1").get(owner);
   const kakao=(owner)=>!!db.prepare("SELECT 1 FROM account WHERE userId=? AND providerId='kakao'").get(owner);
@@ -23,9 +26,19 @@ export function createPcRelay(db) {
     for(const t of tasks.values()) if(t.owner===owner && (!session || t.session===session)) t.finish(403,{error:"PC 연결 또는 회원 세션이 변경됐습니다."});
   }
   member.use(express.json({limit:"4kb",inflate:false}));
+  member.post("/activate",(req,res)=>{
+    const id=selection(req);
+    if(!id||req.body?.device!==id)return fail(res,403,"본인 PC 연결을 확인하세요.");
+    db.prepare("INSERT OR REPLACE INTO personal_pc_presence VALUES(?,?,?)").run(req.owner,req.memberSession,id);
+    res.json({ok:true});
+  });
+  member.post("/deactivate",(req,res)=>{
+    db.prepare("DELETE FROM personal_pc_presence WHERE owner=? AND session=?").run(req.owner,req.memberSession);
+    res.json({ok:true});
+  });
   member.get("/",(req,res)=>{
     const d=kakao(req.owner)?owned(req.owner):null;
-    res.json({canPair:kakao(req.owner),selected:selection(req),device:d?{id:d.id,name:d.name,online:Date.now()-d.seen<15000,accountHint:d.account.slice(0,8)}:null});
+    res.json({canPair:kakao(req.owner),selected:selection(req),device:d?{id:d.id,name:d.name,online:Date.now()-d.seen<15000,accountHint:d.account.slice(0,8),platform:d.platform}:null});
   });
   member.post("/pair-code",(req,res)=>{
     if(!kakao(req.owner)) return fail(res,403,"본인 PC를 연결하려면 카카오로 로그인하세요.");
@@ -46,10 +59,14 @@ export function createPcRelay(db) {
     if(!d || d.id!==req.body?.device || !kakao(req.owner)) return fail(res,403,"본인 PC 연결을 확인하세요.");
     db.prepare("UPDATE personal_pc SET revoked=1 WHERE owner=?").run(req.owner);
     db.prepare("DELETE FROM personal_pc_code WHERE owner=?").run(req.owner);
+    db.prepare("DELETE FROM personal_pc_setup WHERE owner=?").run(req.owner);
+    db.prepare("DELETE FROM personal_pc_setup_done WHERE owner=?").run(req.owner);
     db.prepare("DELETE FROM personal_pc_view WHERE owner=?").run(req.owner);
     rejectTasks(req.owner);
     res.json({ok:true});
   });
+  agent.use(express.json({limit:"4kb",inflate:false,type:req=>req.path.startsWith("/setup/")&&req.is("application/json")}));
+  mountPcSetup({db,agent,member,kakao,rejectTasks});
   agent.post("/pair",express.json({limit:"4kb",inflate:false}),(req,res)=>{
     const {code,name,account,confirmed}=req.body??{};
     if(typeof code!=="string" || code.length>100 || typeof name!=="string" || !name.trim() || name.length>64 || !/^[a-f0-9]{8,128}$/i.test(account??"") || confirmed!==true)
@@ -77,6 +94,8 @@ export function createPcRelay(db) {
     req.pc=d;db.prepare("UPDATE personal_pc SET seen=? WHERE id=?").run(Date.now(),d.id);next();
   });
   agent.use(express.json({limit:"48mb",inflate:false}));
+  const sessionActive=pc=>!!db.prepare("SELECT 1 FROM personal_pc_presence p JOIN session s ON s.id=p.session AND s.userId=p.owner WHERE p.owner=? AND p.device=? AND s.expiresAt>? LIMIT 1").get(pc.owner,pc.id,Date.now());
+  agent.post("/lifecycle",(req,res)=>res.json({active:sessionActive(req.pc)}));
   function active(t) {
     return !!db.prepare("SELECT 1 FROM session WHERE id=? AND userId=? AND expiresAt>?").get(t.session,t.owner,Date.now()) &&
       db.prepare("SELECT device FROM personal_pc_view WHERE owner=? AND session=?").get(t.owner,t.session)?.device===t.device &&
@@ -88,7 +107,7 @@ export function createPcRelay(db) {
       if(!active(t)) {t.finish(403,{error:"PC 연결 또는 회원 세션이 변경됐습니다."});continue;}
       if(t.device===req.pc.id && !t.claimed) {t.claimed=true;pending.push({id,method:t.method,path:t.path,body:t.body,account:req.pc.account});if(pending.length===8)break;}
     }
-    res.json({tasks:pending});
+    res.json({tasks:pending,sessionActive:sessionActive(req.pc)});
   });
   agent.post("/result",(req,res)=>{
     const b=req.body,t=tasks.get(b?.id);
@@ -120,5 +139,5 @@ export function createPcRelay(db) {
     tasks.set(taskId,t);
     res.on("close",()=>{if(tasks.delete(taskId))clearTimeout(timer);});
   }
-  return {agent,member,forward};
+  return {agent,member,forward,canPair:kakao};
 }

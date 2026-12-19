@@ -9,6 +9,7 @@
   "scripts": {
     "kakao": "tsx backend/src/kakao/cli.ts",
     "pc:agent": "node scripts/pc-agent.mjs",
+    "build:pc-installer": "node scripts/build-pc-installer.mjs",
     "test:engine": "tsx backend/test/engine-parity.ts",
     "test:cold": "tsx backend/test/cold-start.ts",
     "dev:backend": "npm --workspace backend run dev",

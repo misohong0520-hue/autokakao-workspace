@@ -4,6 +4,7 @@ import {resolve,dirname,join} from "node:path";
 import {fileURLToPath} from "node:url";
 import {spawn} from "node:child_process";
 import {setTimeout as delay} from "node:timers/promises";
+import {browserSetup,openBrowser} from "./pc-setup.mjs";
 import {pcPath,pinPcRequest} from "../shared/pc-path.mjs";
 const root=resolve(dirname(fileURLToPath(import.meta.url)),"..");
 const local="http://127.0.0.1:3001",localOrigin="http://127.0.0.1:3000";
@@ -61,9 +62,9 @@ export function personalExecutor(execute=executeLocal) {
     return response;
   };
 }
-export async function runAgent(config,{signal}={}) {
+export async function runAgent(config,{signal,readStatus=readEngineStatus,executeTask=executeLocal,onOnline,sessionManaged=false}={}) {
   const complete=[];let notified=false;
-  const execute=personalExecutor();
+  const execute=personalExecutor(executeTask);
   console.log("본인 카카오톡 PC 자동 연결 실행 중. Ctrl+C로 종료할 수 있습니다.");
   while(!signal?.aborted){
     try{
@@ -71,10 +72,12 @@ export async function runAgent(config,{signal}={}) {
         try{await cloudRequest(config,"result",complete[0]);}catch(e){if(e.status!==404)throw e;}
         complete.shift();
       }
-      const {tasks}=await cloudRequest(config,"poll",{});
+      const {tasks,sessionActive}=await cloudRequest(config,"poll",{});
+      if(sessionManaged&&sessionActive===false)return;
+      onOnline?.();
       for(const task of tasks){
         if(signal?.aborted)break;
-        try{complete.push(await checkedTask(task,config,readEngineStatus,execute));}
+        try{complete.push(await checkedTask(task,config,readStatus,execute));}
         catch{complete.push({id:task.id,status:409,type:"application/json",data:JSON.stringify({error:"등록한 PC 계정과 현재 엔진 상태를 확인하세요. 요청을 자동 재실행하지 않았습니다."})});}
       }
       if(notified)console.log("PC 자동 연결이 복구됐습니다.");
@@ -96,7 +99,7 @@ async function ensureBackend() {
     if(e.message==="PORT_IN_USE")throw Error("3001 포트가 기존 Windows 엔진이 아닙니다.");
   }
   console.log("기존 TypeScript 백엔드를 시작합니다.");
-  const child=spawn(process.execPath,["--import","tsx","backend/src/index.ts"],{cwd:root,stdio:["ignore","pipe","pipe"]});
+  const child=spawn(process.execPath,["--import","tsx","backend/src/index.ts"],{cwd:root,windowsHide:true,stdio:["ignore","pipe","pipe"]});
   child.stdout.on("data",()=>{});child.stderr.on("data",()=>{});
   for(let i=0;i<60;i++){
     if(child.exitCode!==null)throw Error("기존 백엔드 실행 실패. 로컬 환경 설정을 확인하세요.");
@@ -104,6 +107,14 @@ async function ensureBackend() {
     await delay(500);
   }
   child.kill();throw Error("기존 백엔드 실행 시간이 초과됐습니다.");
+}
+export async function waitForWebSession(config,{signal,request=cloudRequest,wait=delay,attempts=180}={}){
+  for(let i=0;i<attempts&&!signal?.aborted;i++){
+    try{if((await request(config,"lifecycle",{})).active===true)return true;}
+    catch(e){if(e.status===401)throw e;}
+    await wait(1000);
+  }
+  return false;
 }
 export function installStartup(state) {
   if(process.platform!=="win32"||!process.env.APPDATA)throw Error("Windows 시작 프로그램 경로가 필요합니다.");
@@ -131,6 +142,7 @@ function lockState(state) {
 async function main(){
   if(process.platform!=="win32")throw Error("기존 PC 엔진은 Windows에서 실행합니다.");
   const args=process.argv.slice(2),opt=k=>{const i=args.indexOf(k);return i<0?undefined:args[i+1];};
+  const sessionManaged=args.includes("--session-managed");
   const state=resolve(opt("--state")??join(root,"mission/.data/personal-pc.json"));
   let config=existsSync(state)?JSON.parse(readFileSync(state,"utf8")):null;
   const code=opt("--code");
@@ -141,22 +153,27 @@ async function main(){
   process.once("SIGINT",stop);process.once("SIGTERM",stop);
   try{
     release=lockState(state);
+    if(sessionManaged&&config&&!code&&!args.includes("--setup")&&
+       !await waitForWebSession(config,{signal:controller.signal})){process.exitCode=73;return;}
     backend=await ensureBackend();
-    if(code){
+    if(code || !config || args.includes("--setup")){
       const server=opt("--server")??"https://autokakao.hongsik.blog",u=new URL(server);
       if(u.protocol!=="https:"||u.origin!==server||u.username||u.password)throw Error("HTTPS 웹앱 주소를 확인하세요.");
       const status=await readEngineStatus();
       if(status.engine!=="node-native"||!/^[a-f0-9]{8,128}$/i.test(status.activeAccount??""))throw Error("본인 카카오톡의 PC 저장소를 먼저 준비하세요.");
-      const paired=await cloudRequest({server},"pair",{code,name:hostname(),account:status.activeAccount,confirmed:true});
+      if(!status.running||!status.loggedIn)throw Error('Windows 카카오톡을 실행하고 로그인한 뒤 PC 연결 프로그램에서 다시 연결하세요.');
+      const paired=code?await cloudRequest({server},"pair",{code,name:hostname(),account:status.activeAccount,confirmed:true}):await browserSetup({server,name:hostname(),account:status.activeAccount,request:cloudRequest,signal:controller.signal});
       config={server,id:paired.id,token:paired.token,account:paired.account};
       mkdirSync(dirname(state),{recursive:true});
       writeFileSync(state+".tmp",JSON.stringify(config),{mode:0o600});
       renameSync(state+".tmp",state);
+      if(!code)openBrowser(server+"/?pcConnected=1");
       console.log("본인 PC 등록 완료. 다음 카카오 로그인부터 이 PC가 자동 선택됩니다.");
     }
     if(!config||new URL(config.server).protocol!=="https:"||!/^[a-f0-9]{8,128}$/i.test(config.account??""))throw Error("웹앱에서 최초 PC 연결 코드를 발급받으세요.");
     if(args.includes("--install-startup"))installStartup(state);
-    await runAgent(config,{signal:controller.signal});
+    await runAgent(config,{signal:controller.signal,sessionManaged});
+    if(sessionManaged)process.exitCode=73;
   }finally{backend?.kill();release?.();}
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))main().catch(e=>{console.error(e.message);process.exitCode=1;});
