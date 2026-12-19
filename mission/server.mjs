@@ -110,6 +110,7 @@ export async function createApp({
   app.get(["/api/auth/callback/google", "/api/auth/callback/kakao"], handler);
   const api = express.Router();
   app.use("/mission-api", api);
+  api.get('/pc-installer/mac-arm64',(_req,res)=>fail(res,410,'Mac 버전은 지원하지 않습니다. Windows 버전을 이용하세요.'));
   api.get("/health", (_req, res) =>
     res.json({ ok: db.prepare("SELECT 1 as ok").get().ok === 1 }),
   );

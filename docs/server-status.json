@@ -1,0 +1,41 @@
+{
+  "checkedAt": "2026-12-19T14:06:37.809Z",
+  "checks": [
+    {
+      "path": "/mission-api/health",
+      "status": 200,
+      "ms": 197,
+      "body": {
+        "ok": true
+      }
+    },
+    {
+      "path": "/mission-api/pc-installer/status",
+      "status": 200,
+      "ms": 29,
+      "body": {
+        "available": true,
+        "macArm64Available": false,
+        "macArm64Version": "0.2.2"
+      }
+    },
+    {
+      "path": "/mission-api/me",
+      "status": 401,
+      "ms": 12,
+      "body": {
+        "error": "워크스페이스 로그인이 필요합니다."
+      }
+    }
+  ],
+  "windowsAgentRunning": false,
+  "windowsAgentSource": "Local process and port check after user-requested shutdown",
+  "macSupported": false,
+  "dualUserFixture": {
+    "runs": 3,
+    "processed": 273,
+    "crossDeliveries": 0,
+    "environment": "Linux synthetic DB",
+    "liveMacTested": false
+  }
+}

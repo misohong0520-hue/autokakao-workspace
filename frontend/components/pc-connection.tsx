@@ -4,6 +4,7 @@ import {usePcStatus} from "@/hooks/use-pc";
 import {setWorkspaceDevice} from "@/lib/api";
 import {useMembership} from "./membership";
 import {Button} from "./ui/button";
+import UnsupportedMac from "./unsupported-mac";
 async function update(path:string,body:unknown){
   const r=await fetch("/mission-api/pc/"+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
   const data=await r.json();if(!r.ok)throw Error(data.error??"PC 연결을 확인하세요.");return data;
@@ -16,6 +17,7 @@ export function PcReady({children}:{children:ReactNode}){
     <Button variant="outline" onClick={logout} disabled={loggingOut}>로그아웃</Button>
   </div>;
   setWorkspaceDevice(pc.data.selected);
+  if(pc.data.device?.platform==='darwin')return <UnsupportedMac/>;
   if(!pc.data.selected || !pc.data.device?.online)return <main className="mx-auto flex min-h-dvh max-w-2xl flex-col justify-center gap-4 p-6">
     <h1 className="text-2xl font-semibold">본인 카카오톡 PC 연결</h1>
     <p>{pc.data.selected?"등록한 PC에서 카카오톡과 연결 프로그램을 실행하세요.":"처음 한 번만 연결하면 다음 카카오 로그인부터 자동으로 연결됩니다."}</p>

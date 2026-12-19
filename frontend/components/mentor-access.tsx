@@ -9,14 +9,18 @@ import { Providers } from "@/app/providers";
 import { Button } from "@/components/ui/button";
 import { useWorkspace } from "@/hooks/use-workspace";
 import { PcReady } from "./pc-connection";
+import UnsupportedMac from "./unsupported-mac";
 
 export function MemberAccess({ children }: { children: ReactNode }) {
   const { account, refresh, openLogin } = useMembership();
   const [active, setActive] = useState<string>();
+  const [onMac,setOnMac]=useState(false);
+  useEffect(()=>setOnMac(navigator.platform.startsWith("Mac")&&navigator.maxTouchPoints<2),[]);
   useEffect(() => {
     useWorkspace.setState({ view: "rooms", room: null });
     setActive(account?.id);
   }, [account?.id]);
+  if(onMac)return <UnsupportedMac/>;
   if (account && active === account.id)
     return <Providers key={active}><PcReady>{children}</PcReady></Providers>;
   return (
