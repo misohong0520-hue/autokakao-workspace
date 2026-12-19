@@ -10,10 +10,11 @@ using System.Web.Script.Serialization;
 using System.Windows.Automation;
 using System.Windows.Forms;
 
-// Windows-only operations. File, database, crypto and command logic live in TypeScript.
 // TypeScript와 Windows 전용 기능 사이의 JSON 경계다.
 // native.ts가 요청 객체를 표준 입력으로 보내면 Main이 Run을 실행하고 JSON 결과를 돌려준다.
+// state는 카카오톡 실행·로그인·창 상태, scan은 Scanner.cs의 키 탐색,
 // peek와 send는 현재 사용자 세션에 열린 창의 화면 조회·입력 작업이다.
+// DB 파일 읽기, 페이지 복호화, WAL 반영, SQL 조회는 store.ts에서 처리한다.
 // scan 응답에는 키가 포함되므로 호출자는 이를 외부 로그로 남기지 않아야 한다.
 public static class Bridge {
   static JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue, RecursionLimit = 128 };
@@ -63,6 +64,8 @@ public static class Bridge {
     }
     if(op=="scan") {
       // 외부에서 전달된 PID가 현재 사용자 세션의 KakaoTalk인지 검사한다.
+      // ct와 두 IV 후보는 store.ts가 각 DB의 암호화된 첫 페이지에서 준비했다.
+      // 결과 문자열의 키는 TypeScript의 로컬 키 캐시로 돌아간다.
       int pid=Convert.ToInt32(r["pid"]);
       if(!Processes().Any(p=>p.Id==pid)) throw new Exception("Scanner target must be KakaoTalk in this Windows session.");
       var hot=((IEnumerable)r["hot"]).Cast<object>().Select(x=>Convert.ToInt64(x)).ToArray();
