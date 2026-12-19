@@ -42,14 +42,6 @@ GitHub에 대응하는 소스 파일이 없어 실행 코드를 추가하는 대
 # 핫딜 worker는 USER_ID·USER_PW를 사용하거나 브라우저 로그인을 실행하지 않습니다.
 ~~~~
 
-### mission/.env.example · 3행
-
-GitHub의 대응 위치가 달라 원문을 별도로 보관합니다.
-
-~~~~text
-# AWS 체험용 서버에서만 mentor로 설정합니다. 클라이언트는 deploy/build.mjs로 빌드합니다.
-~~~~
-
 ### mission/deploy/build.mjs · 68행
 
 GitHub의 대응 위치가 달라 원문을 별도로 보관합니다.
@@ -507,7 +499,7 @@ GitHub에 대응하는 소스 파일이 없어 실행 코드를 추가하는 대
 | frontend/components/draft-assistant.tsx | 1 | 0 | 0 |
 | frontend/components/membership.tsx | 1 | 0 | 0 |
 | frontend/components/pc-connection.tsx | 4 | 0 | 0 |
-| mission/.env.example | 0 | 6 | 1 |
+| mission/.env.example | 0 | 6 | 0 |
 | mission/auth-social.mjs | 2 | 0 | 0 |
 | mission/deploy/build.mjs | 1 | 0 | 1 |
 | mission/deploy/feedback.ps1 | 0 | 0 | 1 |
