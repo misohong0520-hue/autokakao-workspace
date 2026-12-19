@@ -4,7 +4,7 @@
 
 브라우저가 카카오 로그인으로 회원 세션을 만들면 AWS 회원 서버가 등록된 PC를 선택합니다. 사이트의 카카오 회원과 PC용 카카오톡의 로그인 상태는 따로 확인합니다. 웹 회원 로그인만으로 로컬 카카오톡의 DB나 창을 사용할 수 없습니다.
 
-`frontend/components/mentor-access.tsx`는 회원 진입을 담당하고 `pc-connection.tsx`는 Windows PC 등록과 연결 상태를 표시합니다. Mac 접속은 `unsupported-mac.tsx`에서 Windows 지원 안내로 종료합니다. 지원 중단은 운영 안내이며 Mac용 시험 코드가 저장소에 존재한다고 지원되는 것은 아닙니다.
+`frontend/components/member-access.tsx`는 회원 진입을 담당하고 `pc-connection.tsx`는 Windows PC 등록과 연결 상태를 표시합니다. Mac 접속은 `unsupported-mac.tsx`에서 Windows 지원 안내로 종료합니다. 지원 중단은 운영 안내이며 Mac용 시험 코드가 저장소에 존재한다고 지원되는 것은 아닙니다.
 
 `mission/pc-relay.mjs`는 회원 세션과 PC 등록 소유자를 대조합니다. 다른 회원의 장비로 요청을 보내지 않으며 PC가 오프라인이면 오류를 반환합니다. `scripts/pc-agent.mjs`는 웹 서버에 주기적으로 접속하여 작업을 수신하고 Windows의 로컬 HTTP API로 전달합니다. 이 경로는 HTTP 폴링입니다. 로컬 Socket.IO 작업 알림과 AWS 폴링 경로를 혼동하지 않습니다.
 

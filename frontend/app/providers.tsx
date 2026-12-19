@@ -10,7 +10,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
           queries: {
             retry: false,
             refetchOnWindowFocus: false,
-            staleTime: process.env.NEXT_PUBLIC_WORKSPACE === "mentor" ? 0 : 15000,
+            staleTime: process.env.NEXT_PUBLIC_WORKSPACE === "hosted" ? 0 : 15000,
           },
         },
       }),

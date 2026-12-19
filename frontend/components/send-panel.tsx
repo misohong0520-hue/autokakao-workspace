@@ -9,7 +9,7 @@ import { RefreshCw, Send } from "lucide-react";
 import { useWorkspace } from "@/hooks/use-workspace";
 import {
   api,
-  mentor,
+  hosted,
   type Room,
   execute,
   errorText,
@@ -54,7 +54,7 @@ const receiptLabels: Record<ProtocolReceipt["status"], string> = {
 };
 
 export default function SendPanel() {
-  const mentor = useSampleWorkspace();
+  const hosted = useSampleWorkspace();
   const room = useWorkspace((s) => s.room),
     setView = useWorkspace((s) => s.setView);
   const client = useQueryClient();
@@ -65,7 +65,7 @@ export default function SendPanel() {
     [foreground, setForeground] = useState(false);
   const choices=useQuery({
     queryKey:["rooms"],
-    enabled:mentor,
+    enabled:hosted,
     queryFn:()=>execute<{rooms:Room[]}>({command:"rooms"}),
   });
   const [review, setReview] = useState<{
@@ -108,11 +108,11 @@ export default function SendPanel() {
     !busy &&
     !submitted &&
     Boolean((room || me) && (text.trim() || image)) &&
-    (!mentor || me || room?.serverStatus!=="left") &&
+    (!hosted || me || room?.serverStatus!=="left") &&
     (transport === "window" ||
       Boolean(
         accountId &&
-        (mentor ? session.data?.workspaceReady : session.data?.encryptedSessionSaved && session.data.platform === "win32") &&
+        (hosted ? session.data?.workspaceReady : session.data?.encryptedSessionSaved && session.data.platform === "win32") &&
         Boolean(text.trim()) !== Boolean(image) &&
         text.length <= 10000,
       ));
@@ -162,7 +162,7 @@ export default function SendPanel() {
     lookup.reset();
     try {
       await command.mutateAsync(body);
-      if(mentor) await client.invalidateQueries({queryKey:["rooms"]});
+      if(hosted) await client.invalidateQueries({queryKey:["rooms"]});
     } catch {
       /* The error is shown below; retain the same request ID for recovery. */
     } finally {
@@ -180,10 +180,10 @@ export default function SendPanel() {
         <div>
           <p className="text-xs text-muted-foreground">선택한 방</p>
           <p className="mt-1 font-medium">
-            {mentor && me ? "나와의 채팅" : room?.title ?? "대상 방을 선택하세요"}
+            {hosted && me ? "나와의 채팅" : room?.title ?? "대상 방을 선택하세요"}
           </p>
         </div>
-        {mentor ? <div className="space-y-1"><select aria-label="전송할 테스트 방" value={me ? "102" : room?.chatId??""}
+        {hosted ? <div className="space-y-1"><select aria-label="전송할 테스트 방" value={me ? "102" : room?.chatId??""}
           disabled={busy||!!submitted||me||choices.isPending}
           className="min-h-10 max-w-full rounded-lg border bg-white px-3 text-sm"
           onChange={(e)=>{
@@ -204,7 +204,7 @@ export default function SendPanel() {
         <CardHeader>
           <CardTitle>메시지 전송</CardTitle>
           <CardDescription>
-            {mentor ? "선택한 테스트 방에만 저장합니다. 열린 채팅창에서 ‘입력만 하기’를 선택하면 전송 전 초안도 확인할 수 있습니다." : transport === "protocol"
+            {hosted ? "선택한 테스트 방에만 저장합니다. 열린 채팅창에서 ‘입력만 하기’를 선택하면 전송 전 초안도 확인할 수 있습니다." : transport === "protocol"
               ? "채팅창을 열지 않고 선택한 방 ID로 텍스트 또는 이미지를 전송합니다."
               : "대상 채팅창이 별도 창으로 열려 있어야 합니다. 이미지는 전송 시 창이 앞으로 옵니다."}
           </CardDescription>
@@ -248,7 +248,7 @@ export default function SendPanel() {
                 <Badge variant="outline">
                   {session.isPending
                     ? "인증 저장 상태 확인 중"
-                    : mentor ? "내 테스트 방 연결" : session.data?.encryptedSessionSaved
+                    : hosted ? "내 테스트 방 연결" : session.data?.encryptedSessionSaved
                       ? "인증 토큰 저장됨"
                       : "계정 연결 필요"}
                 </Badge>
@@ -269,22 +269,22 @@ export default function SendPanel() {
                       busy ||
                       !accountId ||
                       Boolean(submitted) ||
-                      (!mentor && session.data?.platform !== "win32")
+                      (!hosted && session.data?.platform !== "win32")
                     }
                     onClick={() => login.mutate()}
                   >
                     {login.isPending
                       ? "연결 중…"
-                      : mentor ? "테스트 방 다시 연결" : session.data?.encryptedSessionSaved
+                      : hosted ? "테스트 방 다시 연결" : session.data?.encryptedSessionSaved
                         ? "계정 다시 연결"
                         : "계정 연결"}
                   </Button>
                 </div>
               </div>
               <p className="text-xs leading-5 text-muted-foreground">
-                {mentor ? "미발송 테스트로 대상을 확인한 다음 테스트 방에 저장해 보세요. 전송 결과는 대화 조회에서 확인할 수 있습니다." : "계정 연결은 Windows 입력 창에서 진행합니다. 비밀번호는 저장하지 않고 로그인 토큰만 암호화해 재사용합니다. 미발송 테스트에서 서버 인증과 대상 방을 확인할 수 있습니다."}
+                {hosted ? "미발송 테스트로 대상을 확인한 다음 테스트 방에 저장해 보세요. 전송 결과는 대화 조회에서 확인할 수 있습니다." : "계정 연결은 Windows 입력 창에서 진행합니다. 비밀번호는 저장하지 않고 로그인 토큰만 암호화해 재사용합니다. 미발송 테스트에서 서버 인증과 대상 방을 확인할 수 있습니다."}
               </p>
-              {!mentor && session.data?.platform !== undefined &&
+              {!hosted && session.data?.platform !== undefined &&
                 session.data.platform !== "win32" && (
                   <p role="alert" className="text-sm text-red-700">
                     백엔드를 Windows PowerShell에서 실행하세요.
@@ -325,7 +325,7 @@ export default function SendPanel() {
             rows={7}
             value={text}
             disabled={busy || Boolean(submitted)}
-            maxLength={mentor || transport === "protocol" ? 10000 : undefined}
+            maxLength={hosted || transport === "protocol" ? 10000 : undefined}
             onChange={(e) => {
               setText(e.target.value);
               setReview(null);
@@ -387,7 +387,7 @@ export default function SendPanel() {
                 </div>
               )}
             </div>
-            {transport === "window" && !mentor && (
+            {transport === "window" && !hosted && (
               <label className="flex items-center gap-2 text-sm">
                 <input
                   type="checkbox"
@@ -407,7 +407,7 @@ export default function SendPanel() {
               role={text.trim() && image ? "alert" : undefined}
               className="text-xs text-muted-foreground"
             >
-              텍스트와 이미지는 각각 전송하세요. 이미지는 PNG·JPEG, {mentor ? "2MB" : "16MB"} 이하
+              텍스트와 이미지는 각각 전송하세요. 이미지는 PNG·JPEG, {hosted ? "2MB" : "16MB"} 이하
               1장을 지원합니다.
             </p>
           )}
@@ -459,7 +459,7 @@ export default function SendPanel() {
                   disabled={busy}
                   onClick={() => void run(review.request, true)}
                 >
-                  {mentor ? "테스트 방에 전송" : "확인하고 실제 전송"}
+                  {hosted ? "테스트 방에 전송" : "확인하고 실제 전송"}
                 </Button>
                 <Button
                   variant="outline"
@@ -473,7 +473,7 @@ export default function SendPanel() {
           )}
           {busy && (
             <p role="status" className="text-sm text-muted-foreground">
-              {login.isPending && !mentor
+              {login.isPending && !hosted
                 ? "Windows 로그인 창에서 계정 연결을 완료하세요."
                 : "요청 결과를 확인하고 있습니다…"}
             </p>

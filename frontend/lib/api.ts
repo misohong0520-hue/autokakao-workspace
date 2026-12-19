@@ -1,14 +1,14 @@
 // 공통 HTTP 클라이언트와 응답 타입. 오래 걸리는 명령은 접수한 작업 ID로 완료 결과를 폴링한다.
 import axios from "axios";
-export const mentor = process.env.NEXT_PUBLIC_WORKSPACE === "mentor";
-export const API_URL = mentor
+export const hosted = process.env.NEXT_PUBLIC_WORKSPACE === "hosted";
+export const API_URL = hosted
   ? "/mission-api/workspace"
   : process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:3001";
 export const api = axios.create({ baseURL: API_URL });
 let workspaceDevice: string | null = null;
 export function setWorkspaceDevice(device: string | null) { workspaceDevice = device; }
 api.interceptors.request.use((config) => {
-  if (mentor) config.headers.set("X-Workspace-Device", workspaceDevice ?? "sample");
+  if (hosted) config.headers.set("X-Workspace-Device", workspaceDevice ?? "sample");
   return config;
 });
 export interface Job {

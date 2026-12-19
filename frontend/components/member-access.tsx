@@ -70,7 +70,7 @@ export function MemberAccess({ children }: { children: ReactNode }) {
   );
 }
 
-export function MentorBar(_props: { openWindows?: boolean }) {
+export function ConnectionBar(_props: { openWindows?: boolean }) {
   return <aside className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm leading-6">
     <strong>본인 카카오톡 PC에 연결됨</strong> · 등록된 PC의 데이터를 조회합니다. 전송 확인을 완료하면 실제 수신자에게 발송됩니다.
   </aside>;

@@ -45,7 +45,7 @@ import {
 import { cn } from "@/lib/utils";
 import {
   API_URL,
-  mentor as cloud,
+  hosted as cloud,
   api,
   execute,
   errorText,
@@ -60,7 +60,7 @@ import SendPanel from "@/components/send-panel";
 import OpenWindowsPanel from "@/components/open-windows";
 import HotdealPanel from "@/components/brandconnect/hotdeal-panel";
 import { MembershipProvider, MembershipTools, useMembership } from "@/components/membership";
-import { MemberAccess, MentorBar } from "@/components/mentor-access";
+import { MemberAccess, ConnectionBar } from "@/components/member-access";
 import PcConnection from "@/components/pc-connection";
 import { usePcStatus, useSampleWorkspace } from "@/hooks/use-pc";
 import { Sparkles } from "lucide-react";
@@ -229,7 +229,7 @@ function RoomSelection() {
   );
 }
 function Rooms() {
-  const mentor = useSampleWorkspace();
+  const hosted = useSampleWorkspace();
   const rooms = useRooms(),
     select = useWorkspace((s) => s.select);
   const [search, setSearch] = useState(""),
@@ -255,9 +255,9 @@ function Rooms() {
       <Card>
         <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
           <div>
-            <CardTitle>{mentor ? "테스트 채팅 기록" : "로컬 채팅 기록"}</CardTitle>
+            <CardTitle>{hosted ? "테스트 채팅 기록" : "로컬 채팅 기록"}</CardTitle>
             <CardDescription className="mt-2">
-              {mentor ? "프로젝트 스터디 방의 대화 조회를 누른 뒤 본문 검색에서 ‘금요일’을 찾아보세요." : "PC에 저장된 방 기록입니다. 방을 선택하면 저장된 대화를 조회합니다."}
+              {hosted ? "프로젝트 스터디 방의 대화 조회를 누른 뒤 본문 검색에서 ‘금요일’을 찾아보세요." : "PC에 저장된 방 기록입니다. 방을 선택하면 저장된 대화를 조회합니다."}
             </CardDescription>
           </div>
           <Button
@@ -298,7 +298,7 @@ function Rooms() {
             ))}
           </div>
           <div className="space-y-1 rounded-lg border bg-muted/20 px-4 py-3 text-xs leading-5 text-muted-foreground">
-            {mentor ? <p>예시 방의 상태를 구분해 보세요. ‘나감 확인’ 상태의 방에는 전송할 수 없습니다.</p> : inventory?.state === "ready" ? (
+            {hosted ? <p>예시 방의 상태를 구분해 보세요. ‘나감 확인’ 상태의 방에는 전송할 수 없습니다.</p> : inventory?.state === "ready" ? (
               <>
                 <p>
                   서버 확인{" "}
@@ -337,7 +337,7 @@ function Rooms() {
                   : "서버 상태를 아직 조회하지 않았습니다. 아래 표는 로컬에 저장된 기록입니다."}
               </p>
             )}
-            {!mentor && <p>
+            {!hosted && <p>
               서버 재조회: <code>npm run rooms:inspect</code>. 새로고침은 저장된
               결과를 다시 불러옵니다.
             </p>}
@@ -414,7 +414,7 @@ function Rooms() {
                     .map((r) => (
                       <TableRow key={r.chatId}>
                         <TableCell className="min-w-48 max-w-lg">
-                          {mentor ? <button type="button" className="cursor-pointer py-1 text-left font-semibold underline-offset-4 hover:underline focus-visible:underline" onClick={()=>select(r)}>{r.title}<span className="ml-2 text-xs text-zinc-600 md:hidden">대화 보기 ›</span></button>
+                          {hosted ? <button type="button" className="cursor-pointer py-1 text-left font-semibold underline-offset-4 hover:underline focus-visible:underline" onClick={()=>select(r)}>{r.title}<span className="ml-2 text-xs text-zinc-600 md:hidden">대화 보기 ›</span></button>
                             : <p className="font-medium">{r.title || "(알 수 없음)"}</p>}
                           <p className="mt-1 max-w-md truncate text-xs text-muted-foreground">
                             {r.lastMessage ?? "대화 미리보기 없음"}
@@ -509,7 +509,7 @@ function ConversationPanel({
 }: {
   view: "read" | "grep" | "undo" | "sql";
 }) {
-  const mentor = useSampleWorkspace();
+  const hosted = useSampleWorkspace();
   const room = useWorkspace((s) => s.room),
     command = useCommand<Conversation | unknown[]>();
   const [count, setCount] = useState(50),
@@ -538,9 +538,9 @@ function ConversationPanel({
         <CardHeader>
           <CardTitle>{navigation.find((n) => n.id === view)?.label}</CardTitle>
           <CardDescription>
-            {mentor && view === "sql" ? "선택한 테스트 방의 chatLogs를 조회합니다. 열 이름, COUNT(*), WHERE, ORDER BY, LIMIT를 사용할 수 있습니다."
-              : mentor && view==="read" ? "선택한 테스트 방에 저장된 대화입니다."
-              : mentor && view==="undo" ? "테스트 데이터에 남아 있는 삭제 기록을 확인합니다."
+            {hosted && view === "sql" ? "선택한 테스트 방의 chatLogs를 조회합니다. 열 이름, COUNT(*), WHERE, ORDER BY, LIMIT를 사용할 수 있습니다."
+              : hosted && view==="read" ? "선택한 테스트 방에 저장된 대화입니다."
+              : hosted && view==="undo" ? "테스트 데이터에 남아 있는 삭제 기록을 확인합니다."
               : view === "read"
               ? "카카오톡 로컬 저장소의 대화를 표시합니다."
               : view === "grep"
@@ -651,7 +651,7 @@ function ConversationPanel({
                     <p className="whitespace-pre-wrap break-words text-sm leading-7">
                       {m.text}
                     </p>
-                    {mentor && "photoId" in m && typeof m.photoId==="number" && <img alt="테스트 방에 보낸 이미지" src={API_URL+"/api/photos/"+m.photoId} className="mt-2 max-h-60 max-w-full rounded-lg" />}
+                    {hosted && "photoId" in m && typeof m.photoId==="number" && <img alt="테스트 방에 보낸 이미지" src={API_URL+"/api/photos/"+m.photoId} className="mt-2 max-h-60 max-w-full rounded-lg" />}
                   </CardContent>
                 </Card>
               ))}
@@ -684,7 +684,7 @@ function ConversationPanel({
   );
 }
 function DirectoryPanel({ view }: { view: "names" | "windows" }) {
-  const mentor = useSampleWorkspace();
+  const hosted = useSampleWorkspace();
   const [search, setSearch] = useState("");
   const peek = useCommand<{ room: string; lines: string[] }>();
   const data = useQuery({
@@ -708,7 +708,7 @@ function DirectoryPanel({ view }: { view: "names" | "windows" }) {
           <CardDescription className="mt-2">
             {view === "names"
               ? "알려진 사용자 이름을 검색합니다. 최대 200건씩 표시합니다."
-              : mentor ? "테스트 창에서 최근 메시지와 ‘입력만 하기’ 결과를 확인합니다." : "현재 로그인된 데스크톱에서 열린 채팅창을 확인합니다."}
+              : hosted ? "테스트 창에서 최근 메시지와 ‘입력만 하기’ 결과를 확인합니다." : "현재 로그인된 데스크톱에서 열린 채팅창을 확인합니다."}
           </CardDescription>
         </div>
         <Button
@@ -798,7 +798,7 @@ function DirectoryPanel({ view }: { view: "names" | "windows" }) {
   );
 }
 function KeysPanel({ status }: { status?: Status }) {
-  const mentor = useSampleWorkspace();
+  const hosted = useSampleWorkspace();
   const command = useCommand(),
     [deep, setDeep] = useState(false);
   const client = useQueryClient();
@@ -807,7 +807,7 @@ function KeysPanel({ status }: { status?: Status }) {
       <CardHeader>
         <CardTitle>키 추출과 캐시</CardTitle>
         <CardDescription>
-          {mentor ? "가상 저장소의 준비 상태를 확인합니다. 실제 PC나 인증 키에는 접근하지 않습니다." : "카카오톡에 로드된 저장소의 키를 찾아 로컬 캐시에 저장합니다. 키 값은 웹에 표시하지 않습니다."}
+          {hosted ? "가상 저장소의 준비 상태를 확인합니다. 실제 PC나 인증 키에는 접근하지 않습니다." : "카카오톡에 로드된 저장소의 키를 찾아 로컬 캐시에 저장합니다. 키 값은 웹에 표시하지 않습니다."}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-5">
@@ -826,7 +826,7 @@ function KeysPanel({ status }: { status?: Status }) {
           </div>
         </div>
         <p className="max-w-xl text-sm leading-7 text-muted-foreground">
-          {mentor ? "정밀 탐색을 선택하면 지난 학기 공지 방도 본문 검색에 포함됩니다." : "처음 읽는 방은 카카오톡에서 한 번 열어야 할 수 있습니다. 대화 조회 시 필요한 키를 자동으로 찾으므로, 전체 키 추출을 먼저 실행할 필요는 없습니다."}
+          {hosted ? "정밀 탐색을 선택하면 지난 학기 공지 방도 본문 검색에 포함됩니다." : "처음 읽는 방은 카카오톡에서 한 번 열어야 할 수 있습니다. 대화 조회 시 필요한 키를 자동으로 찾으므로, 전체 키 추출을 먼저 실행할 필요는 없습니다."}
         </p>
         <label className="flex items-center gap-2 text-sm">
           <input
@@ -839,14 +839,14 @@ function KeysPanel({ status }: { status?: Status }) {
         <Button
           disabled={command.isPending}
           onClick={() => command.mutate({ command: "keys", deep }, {onSuccess: () => {
-            if(mentor) void client.invalidateQueries({queryKey:["status"]});
+            if(hosted) void client.invalidateQueries({queryKey:["status"]});
           }})}
         >
           <KeyRound />
-          {mentor ? "테스트 저장소 확인" : "전체 키 추출"}
+          {hosted ? "테스트 저장소 확인" : "전체 키 추출"}
         </Button>
         <Failure error={command.error} />
-        {mentor && command.isSuccess && <p role="status" className="text-sm text-emerald-800">테스트 저장소를 확인했습니다. 본문 검색에서 결과를 확인해 보세요.</p>}
+        {hosted && command.isSuccess && <p role="status" className="text-sm text-emerald-800">테스트 저장소를 확인했습니다. 본문 검색에서 결과를 확인해 보세요.</p>}
         {command.isPending && <Busy />}
         <Json value={command.data} />
       </CardContent>
@@ -861,7 +861,7 @@ interface Briefing {
   cards: { id: number; position: number; title: string; state: string }[];
 }
 function Briefings() {
-  const mentor = useSampleWorkspace();
+  const hosted = useSampleWorkspace();
   const result = useQuery({
     queryKey: ["briefings"],
     queryFn: async () => (await api.get<Briefing[]>("/api/briefings")).data,
@@ -882,7 +882,7 @@ function Briefings() {
                 </Badge>
               </CardTitle>
               <CardDescription>
-                {job.cards.length}장 · {mentor ? "테스트 워크스페이스의 카드뉴스" : "DB에 저장된 카드뉴스"}
+                {job.cards.length}장 · {hosted ? "테스트 워크스페이스의 카드뉴스" : "DB에 저장된 카드뉴스"}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -1001,7 +1001,7 @@ export default function Workspace() {
 }
 
 function WorkspaceContent() {
-  const mentor = useSampleWorkspace();
+  const hosted = useSampleWorkspace();
   const pc = usePcStatus();
   const { account, openFeedback, logout, loggingOut, logoutFailed } = useMembership();
   const { view: requested, room, setView } = useWorkspace();
@@ -1011,8 +1011,8 @@ function WorkspaceContent() {
     queryFn: () => execute<Status>({ command: "ping" }),
     refetchInterval: 30000,
   });
-  const waitingForPc = cloud && !mentor && !status.data;
-  const openWindows = !mentor && status.data?.source === "open-windows";
+  const waitingForPc = cloud && !hosted && !status.data;
+  const openWindows = !hosted && status.data?.source === "open-windows";
   const menu = waitingForPc ? [] : openWindows ? windowNavigation : navigation;
   const view = menu.some((item) => item.id === requested) ? requested : "rooms";
   const heading = menu.find((item) => item.id === view)?.label ?? "PC 연결 확인";
@@ -1059,7 +1059,7 @@ function WorkspaceContent() {
           ))}
         </nav>
         <div className="hidden px-5 pt-7 text-xs leading-6 text-muted-foreground md:block">
-          {mentor ? "AWS · 멘토 체험" : "내 Windows PC"}
+          {hosted ? "AWS · 서비스 워크스페이스" : "내 Windows PC"}
           <br />
           <span className="font-medium text-foreground">{openWindows ? "열린 창 공유" : "Node.js 엔진 연결"}</span>
         </div>
@@ -1101,8 +1101,8 @@ function WorkspaceContent() {
               {status.isPending
                 ? "연결 확인 중"
                 : status.data?.loggedIn
-                  ? mentor ? "테스트 방 연결됨" : openWindows ? "열린 창 연결됨" : "카카오톡 로그인됨"
-                  : mentor ? "연결 확인" : "PC 카카오톡 연결 확인"}
+                  ? hosted ? "테스트 방 연결됨" : openWindows ? "열린 창 연결됨" : "카카오톡 로그인됨"
+                  : hosted ? "연결 확인" : "PC 카카오톡 연결 확인"}
             </Badge>
             <Button
               aria-label="연결 상태 새로고침"
@@ -1141,7 +1141,7 @@ function WorkspaceContent() {
         )}
         <div className="mx-auto max-w-[1450px] space-y-6 px-5 py-7 lg:px-9">
           {cloud && <PcConnection/>}
-          {cloud && !waitingForPc && <MentorBar openWindows={openWindows} />}
+          {cloud && !waitingForPc && <ConnectionBar openWindows={openWindows} />}
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">
               {heading}
@@ -1153,7 +1153,7 @@ function WorkspaceContent() {
                 ? "카카오톡 대화를 살펴보고 필요한 작업을 시작하세요."
                 : room
                   ? room.title
-                  : mentor ? "내 계정의 테스트 기록을 관리합니다." : "내 PC에 연결된 카카오톡을 관리합니다."}
+                  : hosted ? "내 계정의 테스트 기록을 관리합니다." : "내 PC에 연결된 카카오톡을 관리합니다."}
             </p>
           </div>
           <Failure error={status.error} />

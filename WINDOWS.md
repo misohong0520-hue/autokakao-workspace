@@ -1,4 +1,4 @@
-# 멘토 사용 안내
+# 서비스 사용 안내
 
 [웹앱](https://autokakao.hongsik.blog/) · [전체 소스 다운로드](https://github.com/misohong0520-hue/autokakao-workspace/archive/refs/heads/main.zip) · [GitHub 저장소](https://github.com/misohong0520-hue/autokakao-workspace)
 

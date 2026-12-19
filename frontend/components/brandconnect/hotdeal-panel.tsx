@@ -89,7 +89,7 @@ interface Candidate {
   observedAt: string;
   breakdown?: Record<string, unknown>;
 }
-const mentor = process.env.NEXT_PUBLIC_WORKSPACE === "mentor";
+const hosted = process.env.NEXT_PUBLIC_WORKSPACE === "hosted";
 const labels: Record<string, string> = {
   queued: "대기",
   running: "수집 중",
@@ -118,7 +118,7 @@ const won = (n: number | null) =>
   n === null ? "미확인" : `${n.toLocaleString("ko-KR")}원`;
 
 export default function HotdealPanel() {
-  const mentor = useSampleWorkspace();
+  const hosted = useSampleWorkspace();
   const client = useQueryClient();
   const [slot, setSlot] = useState(18),
     [batchId, setBatchId] = useState<string>(),
@@ -156,7 +156,7 @@ export default function HotdealPanel() {
         setBatchId(data.batchId);
         setSkip(0);
       }
-      if (mentor) {
+      if (hosted) {
         config.reset();
         if (input.path === "collect" || input.path === "verify") {
           setBatchId(undefined);
@@ -201,7 +201,7 @@ export default function HotdealPanel() {
       (await api.patch("/api/brandconnect/config", body)).data,
     onSuccess: (_, update) => {
       setEditScore(undefined);
-      if (mentor) {
+      if (hosted) {
         action.reset();
         setNotice(
           update.minScore !== undefined
@@ -223,13 +223,13 @@ export default function HotdealPanel() {
           <div>
             <CardTitle>네이버 브랜드커넥트 핫딜</CardTitle>
             <p className="mt-2 text-sm text-muted-foreground">
-              {mentor
+              {hosted
                 ? "예시 상품을 수집하고 구매 조건을 확인한 뒤 점수를 평가해 보세요. 게시할 때는 대상 방을 연결하고 테스트 게시를 켜 주세요."
                 : "전체 카테고리 후보에서 구매 조건을 확인하고 점수순으로 선정합니다."}
             </p>
           </div>
           <Badge variant={data?.config.enabled ? "default" : "secondary"}>
-            {mentor
+            {hosted
               ? data?.config.enabled
                 ? "테스트 게시 허용"
                 : "테스트 게시 중지"
@@ -272,7 +272,7 @@ export default function HotdealPanel() {
                 ? "방 ID 미발송 확인 완료"
                 : "대상 방 연결 필요"}
             </p>
-            {mentor ? (
+            {hosted ? (
               <p>
                 수동으로 게시한 내용은 내 테스트 방에만 저장됩니다. 외부 수집과
                 예약 전송은 실행되지 않습니다.
@@ -300,7 +300,7 @@ export default function HotdealPanel() {
               disabled={busy}
               onClick={() => action.mutate({ path: "session-check" })}
             >
-              {mentor ? "워크스페이스 로그인 확인" : "쿠키 인증 확인"}
+              {hosted ? "워크스페이스 로그인 확인" : "쿠키 인증 확인"}
             </Button>
             <Button
               variant="outline"
@@ -319,7 +319,7 @@ export default function HotdealPanel() {
               onClick={() => action.mutate({ path: "collect" })}
             >
               <RefreshCw className="size-4" />
-              {mentor ? "예시 상품 수집" : "전체 카테고리 수집"}
+              {hosted ? "예시 상품 수집" : "전체 카테고리 수집"}
             </Button>
             <Button
               variant="outline"
@@ -338,7 +338,7 @@ export default function HotdealPanel() {
               ) : (
                 <Play className="size-4" />
               )}
-              {mentor
+              {hosted
                 ? data?.config.enabled
                   ? "테스트 게시 중지"
                   : "테스트 게시 켜기"
@@ -375,7 +375,7 @@ export default function HotdealPanel() {
                   config.mutate({ includeImage: e.target.checked })
                 }
               />
-              {mentor ? "상품 카드뉴스도 만들기" : "상품 이미지 함께 게시"}
+              {hosted ? "상품 카드뉴스도 만들기" : "상품 이미지 함께 게시"}
             </label>
           </div>
         </CardContent>
@@ -388,7 +388,7 @@ export default function HotdealPanel() {
           {errorText(error)}
         </div>
       )}
-      {notice && (!mentor || !error) && (
+      {notice && (!hosted || !error) && (
         <p role="status" className="text-sm text-muted-foreground">
           {notice}
         </p>
@@ -468,7 +468,7 @@ export default function HotdealPanel() {
               onClick={() => {
                 setBatchId(undefined);
                 setSkip(0);
-                if (mentor) setOnlyEligible(false);
+                if (hosted) setOnlyEligible(false);
               }}
             >
               수집 목록 보기
@@ -569,12 +569,12 @@ export default function HotdealPanel() {
               disabled={busy || !data?.config.enabled}
               onClick={() => action.mutate({ path: "publish", body: { slot } })}
             >
-              {mentor
+              {hosted
                 ? "선정 상품을 테스트 방에 게시"
                 : "선택 회차의 선정 상품 지금 게시"}
             </Button>
             <p className="text-xs text-muted-foreground">
-              {mentor
+              {hosted
                 ? "점수와 중복 기준을 통과한 상품을 내 프로젝트 스터디 방에 올립니다. 생성한 카드는 카드뉴스 메뉴에서 확인하세요."
                 : "검증·점수·중복 기준을 통과한 상품만 게시합니다. 이미지 사용 시 상품당 메시지 2건입니다."}
             </p>
@@ -585,7 +585,7 @@ export default function HotdealPanel() {
                 {b.day.slice(0, 10)} {b.slot}시 ·{" "}
                 {b.mode === "preview"
                   ? "미발송 평가"
-                  : mentor
+                  : hosted
                     ? "테스트 게시"
                     : "실제 게시"}{" "}
                 · {labels[b.state] ?? b.state}

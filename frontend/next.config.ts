@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 const config: NextConfig = {
   devIndicators: false,
-  ...(process.env.NEXT_PUBLIC_WORKSPACE === "mentor"
+  ...(process.env.NEXT_PUBLIC_WORKSPACE === "hosted"
     ? {
         output: "export" as const,
         images: { unoptimized: true },

@@ -70,7 +70,7 @@ execFileSync(
     stdio: "inherit",
     env: {
       ...process.env,
-      NEXT_PUBLIC_WORKSPACE: "mentor",
+      NEXT_PUBLIC_WORKSPACE: "hosted",
       NEXT_TELEMETRY_DISABLED: "1",
     },
   },

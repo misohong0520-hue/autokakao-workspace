@@ -276,7 +276,7 @@ if (process.argv[1] && resolve(process.argv[1]) === file) {
     writeFileSync(key, randomSecret(), { mode: 0o600, flag: "wx" });
   const app = await createApp({
     origin: process.env.MISSION_ORIGIN || defaultOrigin,
-    workspace: process.env.MISSION_WORKSPACE === "mentor",
+    workspace: process.env.MISSION_WORKSPACE === "hosted",
     dbPath: join(dir, "mission.sqlite"),
     secret: readFileSync(key, "utf8").trim(),
     socialProviders: socialCredentials(process.env),

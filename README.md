@@ -2,6 +2,8 @@
 
 [웹사이트](https://autokakao.hongsik.blog/) · [API 기능 명세서](docs/API_SPECIFICATION.md) · [코드 흐름](docs/WINDOWS_CODE_FLOW.md) · [서버 처리 현황](docs/SERVER_STATUS.md)
 
+[서비스 사용 안내](USER_GUIDE.md)에서 계정 로그인과 Windows PC 연결 순서를 확인할 수 있습니다.
+
 ## 지원 환경
 
 **현재 자동화 기능은 Windows 버전만 지원합니다. Mac에서는 기능이 작동하지 않습니다.**
@@ -53,6 +55,8 @@ AWS의 회원 API와 Windows의 자동화 엔진은 별도로 실행됩니다. �
 | 서버 운영 | Nginx, systemd, AWS EC2 Linux | HTTPS 진입점과 회원 API 프로세스 운영 |
 
 실제 패키지 선언은 [frontend](frontend/package.json), [backend](backend/package.json), [mission](mission/package.json), [루트](package.json)에서 확인합니다.
+
+웹 서비스 배포 모드의 설정값은 `hosted`입니다. 회원 서버는 `MISSION_WORKSPACE=hosted`, 정적 프런트엔드 빌드는 `NEXT_PUBLIC_WORKSPACE=hosted`를 사용합니다. 기존 배포 환경을 이 소스로 업데이트할 때 서버 환경변수와 프런트엔드 빌드 설정을 함께 적용합니다. 배포 스크립트와 `mission/.env.example`에도 같은 값을 사용합니다.
 
 ## 코드 흐름
 
