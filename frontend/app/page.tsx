@@ -1008,10 +1008,11 @@ function WorkspaceContent() {
   const client = useQueryClient();
   const status = useQuery({
     queryKey: ["status", pc.data?.selected ?? null],
+    enabled: !cloud || !!pc.data?.device?.online,
     queryFn: () => execute<Status>({ command: "ping" }),
     refetchInterval: 30000,
   });
-  const waitingForPc = cloud && !hosted && !status.data;
+  const waitingForPc = cloud && !hosted && !!pc.data?.device?.online && !status.data;
   const openWindows = !hosted && status.data?.source === "open-windows";
   const menu = waitingForPc ? [] : openWindows ? windowNavigation : navigation;
   const view = menu.some((item) => item.id === requested) ? requested : "rooms";
@@ -1140,8 +1141,8 @@ function WorkspaceContent() {
           </p>
         )}
         <div className="mx-auto max-w-[1450px] space-y-6 px-5 py-7 lg:px-9">
-          {cloud && <PcConnection/>}
-          {cloud && !waitingForPc && <ConnectionBar openWindows={openWindows} />}
+          {cloud && !pc.data?.device && <PcConnection/>}
+          {cloud && pc.data?.device?.online && !waitingForPc && <ConnectionBar openWindows={openWindows} />}
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">
               {heading}
@@ -1165,7 +1166,7 @@ function WorkspaceContent() {
               view={view === "read" || view === "windows" || view === "send" ? view : "rooms"}
             />
           ) : view === "rooms" ? (
-            <Rooms />
+            cloud&&!pc.data?.device?.online?<Empty>PC가 연결되면 방 목록을 조회할 수 있습니다.</Empty>:<Rooms />
           ) : ["read", "grep", "undo", "sql"].includes(view) ? (
             <ConversationPanel
               key={view + room?.chatId}

@@ -18,13 +18,13 @@ export function PcReady({children}:{children:ReactNode}){
   </div>;
   setWorkspaceDevice(pc.data.selected);
   if(pc.data.device?.platform==='darwin')return <UnsupportedMac/>;
-  if(!pc.data.selected || !pc.data.device?.online)return <main className="mx-auto flex min-h-dvh max-w-2xl flex-col justify-center gap-4 p-6">
+  if(!pc.data.selected || !pc.data.device)return <main className="mx-auto flex min-h-dvh max-w-2xl flex-col justify-center gap-4 p-6">
     <h1 className="text-2xl font-semibold">본인 카카오톡 PC 연결</h1>
     <p>{pc.data.selected?"등록한 PC에서 카카오톡과 연결 프로그램을 실행하세요.":"처음 한 번만 연결하면 다음 카카오 로그인부터 자동으로 연결됩니다."}</p>
     <PcConnection/>
     <Button variant="outline" onClick={logout} disabled={loggingOut}>로그아웃</Button>
   </main>;
-  return children;
+  return <>{!pc.data.device.online&&<aside role="status" className="border-b bg-amber-50 px-6 py-3 text-sm text-amber-900">PC 연결 프로그램이 꺼져 있습니다. PC 데이터 조회와 전송은 연결된 동안 이용할 수 있습니다.</aside>}{children}</>;
 }
 export default function PcConnection(){
   const pc=usePcStatus();
