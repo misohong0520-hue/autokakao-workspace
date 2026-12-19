@@ -1,6 +1,6 @@
 # 카카오톡 워크스페이스
 
-[웹사이트](https://autokakao.hongsik.blog/) · [API 기능 명세서](docs/API_SPECIFICATION.md) · [코드 흐름](docs/WINDOWS_CODE_FLOW.md) · [서버 처리 현황](docs/SERVER_STATUS.md)
+[웹사이트](https://autokakao.hongsik.blog/) · [코드 흐름](docs/WINDOWS_CODE_FLOW.md)
 
 [서비스 사용 안내](USER_GUIDE.md)에서 계정 로그인과 Windows PC 연결 순서를 확인할 수 있습니다.
 
@@ -33,12 +33,6 @@ Windows 설치 프로그램이 등록한 `autokakao://start` 연결을 카카오
 | Socket.IO 작업 알림 | Windows 로컬 작업 상태 전파 |
 
 AWS의 회원 API와 Windows의 자동화 엔진은 별도로 실행됩니다. 연결 프로그램은 웹 서버가 전달한 요청을 기존 로컬 API로 전달합니다. 공개 웹 서버가 회원 전체의 카카오톡 DB를 가지고 있지는 않습니다.
-
-## 서버 처리 현황
-
-![실제 점검 결과를 기반으로 만든 서버 처리 현황](docs/images/server-status.png)
-
-점검 시각과 근거는 [서버 처리 현황 문서](docs/SERVER_STATUS.md)에 기록합니다. 이미지의 정상 응답은 웹·회원 서버의 상태를 뜻합니다. 종료된 Windows 엔진과 미지원 Mac 자동화를 정상 처리로 표시하지 않습니다. Socket.IO의 두 사용자 시험은 테스트 DB를 사용한 통신·분리 검증입니다.
 
 ## 프레임워크와 라이브러리
 
@@ -118,4 +112,4 @@ npm.cmd run dev:backend
 
 ## 검증 범위
 
-[서버 현황](docs/SERVER_STATUS.md)에서 실제 웹 응답과 모의 두 사용자 시험을 구분합니다. 실제 Mac 두 사용자 카카오톡 동시 사용은 검증 완료되지 않았으며 지원 대상에서 제외했습니다. Windows 자동화는 실행 시점의 카카오톡 로그인·권한·PC 온라인 상태에 영향을 받습니다.
+실제 Mac 두 사용자 카카오톡 동시 사용은 검증 완료되지 않았으며 지원 대상에서 제외했습니다. Windows 자동화는 실행 시점의 카카오톡 로그인·권한·PC 온라인 상태에 영향을 받습니다.
